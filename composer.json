@@ -2,6 +2,7 @@
     "name": "9hz-xyz/flarum-9hz-xyz",
     "description": "9号站内容流扩展，提供首页信息流、发帖增强和讨论体验优化。",
     "type": "flarum-extension",
+    "license": "MIT",
     "require": {
         "flarum/core": "^2.1",
         "flarum/approval": "*",

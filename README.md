@@ -57,4 +57,4 @@ php flarum cache:clear
 
 ## 许可
 
-许可证尚待确定。Flarum 核心和第三方扩展仍遵循各自的开源许可。
+本项目采用 [MIT License](LICENSE) 开源。Flarum 核心和第三方扩展仍遵循各自的开源许可。
