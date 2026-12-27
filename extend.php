@@ -3,6 +3,7 @@
 use Flarum\Api\Context as ApiContext;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource\DiscussionResource;
+use Flarum\Api\Schema;
 use Flarum\Approval\Event\PostWasApproved;
 use Flarum\Discussion\Discussion;
 use Flarum\Discussion\Event\Saving as DiscussionSaving;
@@ -106,6 +107,26 @@ return [
             }
 
             return $field;
+        })
+        ->fields(function () {
+            return [
+                Schema\Boolean::make('flarum9hzXyzUserProvidedTitle')
+                    ->get(function (Discussion $discussion): bool {
+                        $title = trim((string) $discussion->title);
+
+                        if ($title === '' || preg_match('/^未命名讨论(?: #\d+)?$/u', $title)) {
+                            return false;
+                        }
+
+                        $firstPost = $discussion->firstPost;
+                        $content = $firstPost ? $firstPost->content : null;
+                        $generatedTitle = is_string($content)
+                            ? DiscussionTitleGenerator::generate($content)
+                            : null;
+
+                        return $generatedTitle === null || trim($generatedTitle) !== $title;
+                    }),
+            ];
         })
         ->endpoint(Endpoint\Index::class, function (Endpoint\Index $endpoint): Endpoint\Index {
             return $endpoint->addDefaultInclude(['firstPost', 'firstPost.likes']);

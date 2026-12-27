@@ -35,29 +35,27 @@
   }
 
   .Flarum9HzXyz-cardGroup {
+    position: relative;
     box-sizing: border-box;
     width: 100%;
   }
 
   /* 有发帖占位框时，把它上面的页面顶部间距对齐到占位框下方的间距。
      没有占位框（游客 / 手机端）时保持 Flarum 默认的 .Page-content 顶部间距。 */
-  .Page-content:has(> .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-composerPlaceholder) {
+  .Page-content:has(> .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-homeComposerRow > .Flarum9HzXyz-composerPlaceholder) {
     margin-top: var(--flarum-9hz-xyz-composer-gap);
   }
 
   .Flarum9HzXyz-cardGroup > .DiscussionList,
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages,
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newDiscussions,
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-composerPlaceholder {
+  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages {
     box-sizing: border-box;
     width: var(--flarum-9hz-xyz-card-width, 720px);
     max-width: 720px;
-    margin-left: var(--flarum-9hz-xyz-card-start, 126px);
+    margin-left: var(--flarum-9hz-xyz-card-start, 0px);
     margin-right: 0;
   }
 
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages,
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newDiscussions {
+  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages {
     margin-bottom: 16px;
   }
 
@@ -69,6 +67,28 @@
     > li {
       margin: 0;
     }
+  }
+
+  .Flarum9HzXyz-homeComposerRow {
+    position: relative;
+    box-sizing: border-box;
+    width: var(--flarum-9hz-xyz-card-width, 720px);
+    max-width: 720px;
+    height: var(--flarum-9hz-xyz-toolbar-control-height, 36px);
+    margin-left: var(--flarum-9hz-xyz-card-start, 0px);
+    margin-right: 0;
+    margin-bottom: var(--flarum-9hz-xyz-composer-gap, 10px);
+  }
+
+  .Flarum9HzXyz-homeComposerRow > .Flarum9HzXyz-composerPlaceholder {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    z-index: 1;
   }
 }
 
@@ -85,18 +105,127 @@
   white-space: normal;
 }
 
-.Flarum9HzXyz-newDiscussions {
-  margin: 0 0 16px;
-
-  .DiscussionList-discussions {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-}
-
 .Flarum9HzXyz-mobileSiteTitleContainer {
   display: none;
+}
+
+.Flarum9HzXyz-homeTags {
+  display: none;
+}
+
+/* Keep this breakpoint continuous with the JavaScript check so browser zoom
+   levels that produce fractional viewport widths do not hide the tag panel. */
+@media (min-width: 767px) {
+  .IndexPage.Flarum9HzXyz-homeIndex .Flarum9HzXyz-homeTagsRail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: block;
+    box-sizing: border-box;
+    max-height: var(--flarum-9hz-xyz-home-rail-max-height, calc(100vh - var(--header-height, 52px) - 28px));
+    overflow: hidden;
+    pointer-events: auto;
+  }
+
+  .IndexPage.Flarum9HzXyz-homeIndex .Flarum9HzXyz-homeTagsRail > .Flarum9HzXyz-homeTags {
+    position: relative;
+    z-index: 19;
+    display: block;
+    min-height: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-height: var(--flarum-9hz-xyz-home-tags-max-height, calc(100vh - var(--header-height, 52px) - 96px));
+    visibility: visible;
+    overflow: hidden;
+    padding: 10px;
+    border: 0;
+    border-radius: var(--border-radius);
+    background: color-mix(in srgb, var(--body-bg) 94%, var(--control-bg));
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  }
+
+  .Flarum9HzXyz-homeTagsScroller {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    gap: 1px;
+    max-height: max(0px, calc(var(--flarum-9hz-xyz-home-tags-max-height, calc(100vh - var(--header-height, 52px) - 96px)) - 20px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    &.hasScrollUp {
+      padding-top: 30px;
+    }
+
+    &.hasScrollDown {
+      padding-bottom: 30px;
+    }
+  }
+
+  .Flarum9HzXyz-homeTagsScrollHint {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 108px;
+    padding: 2px 8px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--body-bg) 82%, var(--control-bg));
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color) 16%, transparent);
+    color: var(--muted-color);
+    font-size: 11px;
+    line-height: 1.15;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .Flarum9HzXyz-homeTagsScrollHint.isUp {
+    top: 5px;
+  }
+
+  .Flarum9HzXyz-homeTagsScrollHint.isDown {
+    bottom: 5px;
+  }
+
+  .Flarum9HzXyz-homeTagsScrollArrow {
+    font-size: 15px;
+    line-height: 14px;
+  }
+
+  .Flarum9HzXyz-homeTag {
+    display: block;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 26px;
+    padding: 3px 7px;
+    border-radius: calc(var(--border-radius) - 1px);
+    color: var(--color, var(--text-color));
+    overflow: hidden;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    line-height: 1.4;
+    word-break: keep-all;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--control-bg);
+      color: var(--color, var(--primary-color));
+      text-decoration: none;
+    }
+  }
 }
 
 .Flarum9HzXyz-mobilePostControl,
@@ -161,6 +290,16 @@
   }
 }
 
+@media (min-width: 768px) {
+  .App-header .Header-title {
+    display: inline-flex !important;
+    align-items: center;
+    flex: 0 0 auto;
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
 .Flarum9HzXyz-backToTop {
   position: fixed;
   z-index: 1000;
@@ -221,21 +360,28 @@
 
     .Flarum9HzXyz-cardGroup > .DiscussionList,
     .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages,
-    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newDiscussions,
-    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-composerPlaceholder {
+    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-homeComposerRow {
       width: 100%;
       max-width: none;
       margin-left: 0;
       margin-right: 0;
     }
+
+    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-homeComposerRow:not(:has(> .Flarum9HzXyz-composerPlaceholder)) {
+      display: none;
+    }
   }
 
-  .IndexPage[class*="IndexPage--tag"] .IndexPage-nav .App-titleControl {
+  .IndexPage-nav .App-titleControl {
     display: none;
   }
 
   .TagHero .Hero-title,
   .DiscussionPage-nav .PostStreamScrubber {
+    display: none;
+  }
+
+  #app.App--discussion .App-backControl .Navigation-back {
     display: none;
   }
 
@@ -454,29 +600,57 @@
     }
   }
 
+  .Flarum9HzXyz-usernameHandle {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted-color);
+    font-size: 0.9em;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
   .Flarum9HzXyz-time {
     flex: 0 0 auto;
     font-size: 12px;
     white-space: nowrap;
   }
 
-  .Flarum9HzXyz-titleLink {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--muted-color);
-    font-size: 11px;
-    font-weight: 400;
-    text-align: right;
-    text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+}
 
-    &:hover {
-      color: var(--primary-color);
-      text-decoration: underline;
-    }
-  }
+.Flarum9HzXyz-managementDropdown {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 28px;
+  margin-left: auto;
+}
+
+.Flarum9HzXyz-managementButton.Button {
+  box-sizing: border-box;
+  width: 30px;
+  height: 28px;
+  min-height: 28px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted-color);
+  background: transparent;
+  box-shadow: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.Flarum9HzXyz-managementButton.Button:hover {
+  border-color: color-mix(in srgb, var(--primary-color) 55%, var(--control-bg));
+  color: var(--primary-color);
+  background: var(--control-bg);
+}
+
+.Flarum9HzXyz-managementButton .Button-icon {
+  margin: 0;
+  font-size: 12px;
 }
 
 .Flarum9HzXyz-actionRow {
@@ -488,13 +662,9 @@
   margin: -6px -20px -16px;
   padding: 2px 20px;
   border-top: 1px solid color-mix(in srgb, var(--control-bg) 75%, transparent);
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--control-bg) 76%, transparent),
-    color-mix(in srgb, var(--body-bg) 68%, var(--control-bg))
-  );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 
   &.isExpanded {
     margin-bottom: 0;
@@ -531,7 +701,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 8px;
+  gap: 6px;
   white-space: nowrap;
 }
 
@@ -539,6 +709,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 48px;
 
   &.isLiked {
     color: var(--primary-color);
@@ -551,13 +722,29 @@
 }
 
 .Flarum9HzXyz-actionLink {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   color: var(--muted-color);
   text-decoration: none;
   font-weight: 500;
+  line-height: 20px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 
   &:hover {
+    border-color: color-mix(in srgb, var(--primary-color) 55%, var(--control-bg));
     color: var(--primary-color);
+    background: var(--control-bg);
   }
+}
+
+.Flarum9HzXyz-replyButton {
+  min-width: 76px;
 }
 
 .Flarum9HzXyz-middle {
@@ -565,8 +752,23 @@
   flex-direction: column;
   gap: 12px;
 
+  .Flarum9HzXyz-cardTitle {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--heading-color, var(--text-color));
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .Flarum9HzXyz-fullContent,
   .Flarum9HzXyz-excerpt {
+    cursor: pointer;
     font-size: 14.5px;
     line-height: 1.7;
     word-break: break-word;
@@ -575,6 +777,7 @@
 
   .Flarum9HzXyz-excerpt {
     display: flow-root;
+    padding-bottom: 8px;
   }
 
   .Flarum9HzXyz-fullContent,
@@ -962,6 +1165,19 @@
   line-height: 0;
 }
 
+.Flarum9HzXyz-usernameHandle {
+  margin-inline-start: 0.35em;
+  color: var(--muted-color);
+  font-size: 0.9em;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.PostUser-name a .Flarum9HzXyz-usernameHandle {
+  color: var(--muted-color);
+  font-weight: 400;
+}
+
 .Flarum9HzXyz-replyAuthor {
   color: var(--text-color);
   font-weight: 600;
@@ -1018,7 +1234,9 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 56px;
+  height: var(--flarum-9hz-xyz-toolbar-control-height, 36px);
+  min-height: 0;
+  box-sizing: border-box;
   padding: 0 16px;
   border: 1px solid var(--control-bg, rgba(128, 128, 128, 0.16));
   border-radius: var(--border-radius, 8px);
@@ -1036,8 +1254,8 @@
   /* 头像容器：与下方文章卡片一致的方型带圆角，放大2倍，居中裁切 */
   .Flarum9HzXyz-composerPlaceholder-avatar {
     flex: 0 0 auto;
-    width: 48px;
-    height: 48px;
+    width: clamp(24px, calc(var(--flarum-9hz-xyz-toolbar-control-height, 36px) - 8px), 48px);
+    height: clamp(24px, calc(var(--flarum-9hz-xyz-toolbar-control-height, 36px) - 8px), 48px);
     border-radius: 8px;
     border: none;
     box-shadow: none;
@@ -1532,6 +1750,303 @@ body {
     display: none;
   }
 
+  .App-drawer {
+    height: 100vh;
+    height: 100dvh;
+
+    #header,
+    #header .container,
+    #header-secondary {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    #header .container {
+      display: block;
+    }
+
+    .Header-title,
+    .Header-primary {
+      display: none;
+    }
+
+    /* The custom site title has its own !important display rule. Hide it
+       explicitly inside the drawer so it cannot consume the first 32px of
+       the full-height layout and push the bottom links below the viewport. */
+    .Header-title.Flarum9HzXyz-siteTitle {
+      display: none !important;
+    }
+
+    #header-secondary {
+      margin: 0;
+    }
+  }
+
+  .Flarum9HzXyz-mobileDrawer {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: calc(10px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));
+    color: var(--header-color);
+  }
+
+  .Flarum9HzXyz-mobileDrawerTop {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    gap: 10px;
+  }
+
+  .Flarum9HzXyz-mobileDrawerAccount,
+  .Flarum9HzXyz-mobileDrawerTheme {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .Flarum9HzXyz-mobileDrawerAccount {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+
+  .Flarum9HzXyz-mobileDrawerAccount .SessionDropdown {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .Flarum9HzXyz-mobileDrawerAccount .SessionDropdown > .Dropdown-toggle {
+    max-width: 100%;
+    padding-inline: 0;
+    justify-content: flex-start;
+    color: var(--header-color);
+  }
+
+  .Flarum9HzXyz-mobileDrawerAccount .SessionDropdown .Button-label,
+  .Flarum9HzXyz-mobileDrawerAccount .SessionDropdown .Button-labelText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .Flarum9HzXyz-mobileDrawerTheme {
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
+
+  .Flarum9HzXyz-mobileDrawerTheme .ThemeSwitcher {
+    margin-inline-start: auto;
+  }
+
+  .Flarum9HzXyz-mobileDrawerSearch {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+  }
+
+  .Flarum9HzXyz-mobileDrawerSearch .Search {
+    width: 100%;
+  }
+
+  .Flarum9HzXyz-mobileDrawerSearch .Search-input,
+  .Flarum9HzXyz-mobileDrawerSearch .Search-input .FormControl {
+    width: 100%;
+  }
+
+  .Flarum9HzXyz-mobileDrawerTags {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 12px;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--border-radius);
+    background: color-mix(in srgb, var(--body-bg) 94%, var(--control-bg));
+  }
+
+  .Flarum9HzXyz-mobileDrawerTagScroller {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 8px;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    &.hasScrollUp {
+      padding-top: 34px;
+    }
+
+    &.hasScrollDown {
+      padding-bottom: 34px;
+    }
+  }
+
+  .Flarum9HzXyz-mobileDrawerTag {
+    display: block;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: calc(var(--border-radius) - 1px);
+    color: var(--color, var(--text-color));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .Flarum9HzXyz-mobileDrawerTag:hover,
+  .Flarum9HzXyz-mobileDrawerTag:focus-visible {
+    background: var(--control-bg);
+    color: var(--color, var(--primary-color));
+    text-decoration: none;
+  }
+
+  .Flarum9HzXyz-mobileDrawerScrollHint {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 118px;
+    padding: 2px 10px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--body-bg) 82%, var(--control-bg));
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color) 16%, transparent);
+    color: var(--muted-color);
+    font-size: 11px;
+    line-height: 1.15;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .Flarum9HzXyz-mobileDrawerScrollHint.isUp {
+    top: 5px;
+  }
+
+  .Flarum9HzXyz-mobileDrawerScrollHint.isDown {
+    bottom: 5px;
+  }
+
+  .Flarum9HzXyz-mobileDrawerScrollArrow {
+    font-size: 15px;
+    line-height: 14px;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 0;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount1 {
+    justify-content: flex-end;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount2 {
+    justify-content: space-between;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount3 {
+    justify-content: stretch;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount3 > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount3 > .LinkDropdown {
+    display: flex;
+    width: 100%;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLink {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks .LinksButton {
+    display: flex;
+    justify-content: center;
+    padding-inline: 6px;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount3 .LinksButton {
+    width: 100%;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount1 .LinksButton,
+  .Flarum9HzXyz-mobileDrawerLinks.isCount2 .LinksButton {
+    width: auto;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks .LinkDropdown {
+    display: flex;
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks.isCount3 > .LinkDropdown {
+    flex: 1 1 0;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks > .Flarum9HzXyz-mobileDrawerLink,
+  .Flarum9HzXyz-mobileDrawerLinks > .LinksButton,
+  .Flarum9HzXyz-mobileDrawerLinks > .LinkDropdown,
+  .Flarum9HzXyz-mobileDrawerLinks > .LinkDropdown > .LinksButton,
+  .Flarum9HzXyz-mobileDrawerLinks .LinkDropdown > .Dropdown-toggle,
+  .Flarum9HzXyz-mobileDrawerLinks .LinkDropdown > .SplitDropdown-button {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .Flarum9HzXyz-mobileDrawerLinks .LinksButton-title,
+  .Flarum9HzXyz-mobileDrawerLinks .Button-label,
+  .Flarum9HzXyz-mobileDrawerLinks .Button-labelText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .Flarum9HzXyz-mobileDrawerGuestControls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
   .Flarum9HzXyz-mobileComposerOverlay {
     position: fixed;
     z-index: 1025;
@@ -1749,9 +2264,6 @@ body {
       gap: 6px;
     }
 
-    .Flarum9HzXyz-titleLink {
-      flex-basis: 0;
-    }
   }
 
   .Flarum9HzXyz-actionRow {

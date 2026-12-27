@@ -8,17 +8,24 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   const extend = extendModule.extend || (extendModule.default && extendModule.default.extend);
   const override = extendModule.override || (extendModule.default && extendModule.default.override);
   const DiscussionListItem = regDefault('forum/components/DiscussionListItem');
+  const PostUser = regDefault('forum/components/PostUser');
   const IndexPage = regDefault('forum/components/IndexPage');
   const Avatar = regDefault('common/components/Avatar');
   const humanTime = regDefault('common/helpers/humanTime');
   const Link = regDefault('common/components/Link');
   const Button = regDefault('common/components/Button');
+  const Dropdown = regDefault('common/components/Dropdown');
+  const DiscussionControls = regDefault('forum/utils/DiscussionControls');
   const ComposerState = regDefault('forum/states/ComposerState');
   const Component = regDefault('common/Component');
   const TextEditor = regDefault('common/components/TextEditor');
   const DiscussionListState = regDefault('forum/states/DiscussionListState');
   const loadDiscussionComposer = () => flarum.reg.asyncModuleImport('flarum/forum/components/DiscussionComposer');
   const Navigation = regDefault('common/components/Navigation');
+  const HeaderSecondary = regDefault('forum/components/HeaderSecondary');
+  const SessionDropdown = regDefault('forum/components/SessionDropdown');
+  const GlobalSearch = regDefault('forum/components/GlobalSearch');
+  const ThemeSwitcher = regDefault('forum/components/ThemeSwitcher');
   const NotificationsDropdown = regDefault('forum/components/NotificationsDropdown');
   const DefaultResolver = regDefault('common/resolvers/DefaultResolver');
   const IndexResolver = DefaultResolver;
@@ -92,6 +99,28 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   // and name the relationships the cards need explicitly, so every sort mode
   // gets complete cards.
   const homepageFeedIncludes = ['tags', 'firstPost', 'firstPost.likes'];
+
+  function usernameHandle(user) {
+    const username = user && typeof user.username === 'function' ? user.username() : '';
+
+    return typeof username === 'string' && username.trim() ? `@${username}` : '';
+  }
+
+  function usernameHandleNode(user) {
+    const handle = usernameHandle(user);
+
+    return handle ? m('span.Flarum9HzXyz-usernameHandle', handle) : null;
+  }
+
+  if (PostUser && PostUser.prototype) {
+    extend(PostUser.prototype, 'linkChildren', function (items, user) {
+      const handle = usernameHandle(user);
+
+      if (handle) {
+        items.add('flarum9hzXyzUsernameHandle', m('span.Flarum9HzXyz-usernameHandle', handle), 70);
+      }
+    });
+  }
 
   extend(DiscussionListState.prototype, 'requestParams', function (params) {
     if (!params || typeof params !== 'object') return;
@@ -846,10 +875,461 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       }
     });
 
-    if (!feedChildren.some((child) => vnodeHasClass(child, 'IndexPage-toolbar'))) return;
+    const toolbar = feedChildren.find((child) => vnodeHasClass(child, 'IndexPage-toolbar'));
+
+    if (!toolbar) return;
+
+    const toolbarChildren = Array.isArray(toolbar.children)
+      ? toolbar.children
+      : toolbar.children == null
+        ? []
+        : [toolbar.children];
+    const legacyHomeRail = toolbarChildren.find((child) => vnodeHasClass(child, 'Flarum9HzXyz-homeRail'));
+    const tagsIndex = feedChildren.findIndex((child) => vnodeHasClass(child, 'Flarum9HzXyz-homeTags'));
+    let homepageTags = tagsIndex === -1 ? null : feedChildren[tagsIndex];
+
+    // Older renders placed the tag panel inside the toolbar. Extract it before
+    // building the new row so redraws do not leave a nested or duplicated rail.
+    if (legacyHomeRail) {
+      const legacyChildren = Array.isArray(legacyHomeRail.children)
+        ? legacyHomeRail.children
+        : legacyHomeRail.children == null
+          ? []
+          : [legacyHomeRail.children];
+      const legacyToolbarView = legacyChildren.find((child) => vnodeHasClass(child, 'IndexPage-toolbar-view'));
+      homepageTags ||= legacyChildren.find((child) => vnodeHasClass(child, 'Flarum9HzXyz-homeTags')) || null;
+      const nextToolbarChildren = toolbarChildren.filter((child) => child !== legacyHomeRail);
+      if (legacyToolbarView && !nextToolbarChildren.includes(legacyToolbarView)) {
+        nextToolbarChildren.unshift(legacyToolbarView);
+      }
+      toolbar.children = nextToolbarChildren;
+    }
+
+    if (tagsIndex !== -1) feedChildren.splice(tagsIndex, 1);
+
+    const toolbarIndex = feedChildren.indexOf(toolbar);
+    const composerPlaceholder = feedChildren.find((child) => vnodeHasClass(child, 'Flarum9HzXyz-composerPlaceholder'));
+
+    if (toolbarIndex !== -1) {
+      const composerRow = m(
+        'div.Flarum9HzXyz-homeComposerRow',
+        [toolbar, composerPlaceholder].filter(Boolean)
+      );
+      const nextFeedChildren = feedChildren.filter(
+        (child) => child !== toolbar && child !== composerPlaceholder
+      );
+      const firstDiscussionIndex = nextFeedChildren.findIndex((child) => vnodeHasClass(child, 'DiscussionList'));
+      const rowIndex = firstDiscussionIndex === -1 ? 0 : firstDiscussionIndex;
+      nextFeedChildren.splice(rowIndex, 0, composerRow);
+      if (homepageTags) {
+        nextFeedChildren.splice(
+          rowIndex + 1,
+          0,
+          m('div.Flarum9HzXyz-homeTagsRail', homepageTags)
+        );
+      }
+      vnode.children = [m('div.Flarum9HzXyz-cardGroup', nextFeedChildren), ...otherChildren];
+      return;
+    }
 
     vnode.children = [m('div.Flarum9HzXyz-cardGroup', feedChildren), ...otherChildren];
   }
+
+  function getHomepageTags() {
+    return app.store.all('tags')
+      .filter((tag) => {
+        if (!tag || typeof tag.name !== 'function' || !tag.name()) return false;
+        return !(typeof tag.isHidden === 'function' && tag.isHidden());
+      })
+      .sort((a, b) => {
+        const aPosition = typeof a.position === 'function' ? a.position() : null;
+        const bPosition = typeof b.position === 'function' ? b.position() : null;
+
+        if (aPosition === null && bPosition !== null) return 1;
+        if (aPosition !== null && bPosition === null) return -1;
+        if (aPosition !== null && bPosition !== null && aPosition !== bPosition) return aPosition - bPosition;
+
+        return String(a.name()).localeCompare(String(b.name()), 'zh-Hans');
+      });
+  }
+
+  function renderHomepageTagLink(tag, className = 'Flarum9HzXyz-homeTag', keyPrefix = 'home') {
+    const color = typeof tag.color === 'function' ? tag.color() : null;
+
+    return m(
+      Link,
+      {
+        key: `flarum-9hz-xyz-${keyPrefix}-tag-${tag.id()}`,
+        className,
+        href: app.route('tag', { tags: tag.slug() }),
+        style: color ? { '--color': color } : undefined,
+        title: tag.description ? tag.description() || undefined : undefined,
+      },
+      tag.name()
+    );
+  }
+
+  class Flarum9HzXyzHomeTagPanel extends Component {
+    oninit(vnode) {
+      super.oninit(vnode);
+      this.flarum9hzXyzScrollState = { canScrollUp: false, canScrollDown: false };
+      this.flarum9hzXyzUpdateScrollState = this.flarum9hzXyzUpdateScrollState.bind(this);
+      this.flarum9hzXyzScheduleScrollState = this.flarum9hzXyzScheduleScrollState.bind(this);
+    }
+
+    oncreate(vnode) {
+      super.oncreate(vnode);
+      this.flarum9hzXyzTagScroller = vnode.dom.querySelector('.Flarum9HzXyz-homeTagsScroller');
+      if (!this.flarum9hzXyzTagScroller) return;
+
+      this.flarum9hzXyzTagScroller.addEventListener('scroll', this.flarum9hzXyzScheduleScrollState, { passive: true });
+      window.addEventListener('resize', this.flarum9hzXyzScheduleScrollState);
+      window.visualViewport?.addEventListener('resize', this.flarum9hzXyzScheduleScrollState);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this.flarum9hzXyzTagResizeObserver = new ResizeObserver(this.flarum9hzXyzScheduleScrollState);
+        this.flarum9hzXyzTagResizeObserver.observe(this.flarum9hzXyzTagScroller);
+        this.flarum9hzXyzTagResizeObserver.observe(vnode.dom);
+        if (vnode.dom.parentElement) this.flarum9hzXyzTagResizeObserver.observe(vnode.dom.parentElement);
+      }
+
+      this.flarum9hzXyzUpdateScrollState();
+      this.flarum9hzXyzScheduleScrollState();
+      this.flarum9hzXyzScrollStateTimer = window.setTimeout(this.flarum9hzXyzScheduleScrollState, 120);
+    }
+
+    onupdate(vnode) {
+      super.onupdate(vnode);
+      this.flarum9hzXyzUpdateScrollState();
+      this.flarum9hzXyzScheduleScrollState();
+    }
+
+    onremove(vnode) {
+      super.onremove(vnode);
+      if (this.flarum9hzXyzTagScroller) {
+        this.flarum9hzXyzTagScroller.removeEventListener('scroll', this.flarum9hzXyzScheduleScrollState);
+      }
+      window.removeEventListener('resize', this.flarum9hzXyzScheduleScrollState);
+      window.visualViewport?.removeEventListener('resize', this.flarum9hzXyzScheduleScrollState);
+      if (this.flarum9hzXyzTagResizeObserver) this.flarum9hzXyzTagResizeObserver.disconnect();
+      if (this.flarum9hzXyzScrollStateFrame) window.cancelAnimationFrame(this.flarum9hzXyzScrollStateFrame);
+      if (this.flarum9hzXyzScrollStateTimer) window.clearTimeout(this.flarum9hzXyzScrollStateTimer);
+    }
+
+    flarum9hzXyzScheduleScrollState() {
+      if (this.flarum9hzXyzScrollStateFrame) return;
+
+      this.flarum9hzXyzScrollStateFrame = window.requestAnimationFrame(() => {
+        this.flarum9hzXyzScrollStateFrame = null;
+        this.flarum9hzXyzUpdateScrollState();
+      });
+    }
+
+    flarum9hzXyzUpdateScrollState() {
+      const element = this.flarum9hzXyzTagScroller;
+      if (!element) return;
+
+      const nextState = {
+        canScrollUp: element.scrollTop > 2,
+        canScrollDown: element.scrollTop + element.clientHeight < element.scrollHeight - 2,
+      };
+
+      if (
+        nextState.canScrollUp !== this.flarum9hzXyzScrollState.canScrollUp ||
+        nextState.canScrollDown !== this.flarum9hzXyzScrollState.canScrollDown
+      ) {
+        this.flarum9hzXyzScrollState = nextState;
+        m.redraw();
+      }
+    }
+
+    view() {
+      const tags = getHomepageTags();
+      if (!tags.length) return null;
+
+      const state = this.flarum9hzXyzScrollState;
+
+      return m(
+        'aside.Flarum9HzXyz-homeTags',
+        {
+          'aria-label': '标签',
+        },
+        m(
+          `div.Flarum9HzXyz-homeTagsScroller${state.canScrollUp ? '.hasScrollUp' : ''}${state.canScrollDown ? '.hasScrollDown' : ''}`,
+          tags.map((tag) => renderHomepageTagLink(tag))
+        ),
+        state.canScrollUp
+          ? m('div.Flarum9HzXyz-homeTagsScrollHint.isUp', [
+              m('span.Flarum9HzXyz-homeTagsScrollArrow', '↑'),
+              m('span', '上滑查看更多'),
+            ])
+          : null,
+        state.canScrollDown
+          ? m('div.Flarum9HzXyz-homeTagsScrollHint.isDown', [
+              m('span.Flarum9HzXyz-homeTagsScrollArrow', '↓'),
+              m('span', '下滑查看更多'),
+            ])
+          : null
+      );
+    }
+  }
+
+  function renderHomepageTags() {
+    if (!getHomepageTags().length) return null;
+
+    return m(Flarum9HzXyzHomeTagPanel, {
+      className: 'Flarum9HzXyz-homeTags',
+    });
+  }
+
+  function ensureMobileDrawerTagsLoaded() {
+    if (
+      !app.tagList ||
+      typeof app.tagList.load !== 'function' ||
+      app.tagList.loadedIncludes?.has('parent') ||
+      app.flarum9hzXyzMobileDrawerTagsLoading
+    ) {
+      return;
+    }
+
+    app.flarum9hzXyzMobileDrawerTagsLoading = true;
+    app.tagList
+      .load(['parent'])
+      .catch(() => {})
+      .finally(() => {
+        app.flarum9hzXyzMobileDrawerTagsLoading = false;
+        m.redraw();
+      });
+  }
+
+  class Flarum9HzXyzMobileDrawerTagPanel extends Component {
+    oninit(vnode) {
+      super.oninit(vnode);
+      this.flarum9hzXyzScrollState = { canScrollUp: false, canScrollDown: false };
+      this.flarum9hzXyzUpdateScrollState = this.flarum9hzXyzUpdateScrollState.bind(this);
+    }
+
+    oncreate(vnode) {
+      super.oncreate(vnode);
+      ensureMobileDrawerTagsLoaded();
+      this.flarum9hzXyzTagScroller = vnode.dom.querySelector('.Flarum9HzXyz-mobileDrawerTagScroller');
+      if (!this.flarum9hzXyzTagScroller) return;
+
+      this.flarum9hzXyzTagScroller.addEventListener('scroll', this.flarum9hzXyzUpdateScrollState, { passive: true });
+      window.addEventListener('resize', this.flarum9hzXyzUpdateScrollState);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this.flarum9hzXyzTagResizeObserver = new ResizeObserver(this.flarum9hzXyzUpdateScrollState);
+        this.flarum9hzXyzTagResizeObserver.observe(this.flarum9hzXyzTagScroller);
+      }
+
+      this.flarum9hzXyzUpdateScrollState();
+    }
+
+    onupdate(vnode) {
+      super.onupdate(vnode);
+      this.flarum9hzXyzUpdateScrollState();
+    }
+
+    onremove(vnode) {
+      super.onremove(vnode);
+      if (this.flarum9hzXyzTagScroller) {
+        this.flarum9hzXyzTagScroller.removeEventListener('scroll', this.flarum9hzXyzUpdateScrollState);
+      }
+      window.removeEventListener('resize', this.flarum9hzXyzUpdateScrollState);
+      if (this.flarum9hzXyzTagResizeObserver) this.flarum9hzXyzTagResizeObserver.disconnect();
+    }
+
+    flarum9hzXyzUpdateScrollState() {
+      const element = this.flarum9hzXyzTagScroller;
+      if (!element) return;
+
+      const nextState = {
+        canScrollUp: element.scrollTop > 2,
+        canScrollDown: element.scrollTop + element.clientHeight < element.scrollHeight - 2,
+      };
+
+      if (
+        nextState.canScrollUp !== this.flarum9hzXyzScrollState.canScrollUp ||
+        nextState.canScrollDown !== this.flarum9hzXyzScrollState.canScrollDown
+      ) {
+        this.flarum9hzXyzScrollState = nextState;
+        m.redraw();
+      }
+    }
+
+    view() {
+      const tags = getHomepageTags();
+      const state = this.flarum9hzXyzScrollState;
+
+      return m(
+        'section.Flarum9HzXyz-mobileDrawerTags',
+        {
+          'aria-label': '标签',
+        },
+        m(
+          `div.Flarum9HzXyz-mobileDrawerTagScroller${state.canScrollUp ? '.hasScrollUp' : ''}${state.canScrollDown ? '.hasScrollDown' : ''}`,
+          tags.map((tag) => renderHomepageTagLink(tag, 'Flarum9HzXyz-mobileDrawerTag', 'mobile-drawer'))
+        ),
+        state.canScrollUp
+          ? m('div.Flarum9HzXyz-mobileDrawerScrollHint.isUp', [
+              m('span.Flarum9HzXyz-mobileDrawerScrollArrow', '↑'),
+              m('span', '上滑查看更多'),
+            ])
+          : null,
+        state.canScrollDown
+          ? m('div.Flarum9HzXyz-mobileDrawerScrollHint.isDown', [
+              m('span.Flarum9HzXyz-mobileDrawerScrollArrow', '↓'),
+              m('span', '下滑查看更多'),
+            ])
+          : null
+      );
+    }
+  }
+
+  function fofLinksRegistry(path) {
+    const module = flarum.reg.get('fof-links', path);
+
+    return module && module.default !== undefined ? module.default : module;
+  }
+
+  function mobileDrawerLinkHasChildren(link, links = app.store.all('links')) {
+    const linkId = typeof link.id === 'function' ? String(link.id()) : null;
+
+    return links.some((candidate) => {
+      if (typeof candidate.parent !== 'function') return false;
+      const parent = candidate.parent();
+      if (parent === link) return true;
+
+      return linkId && parent && typeof parent.id === 'function' && String(parent.id()) === linkId;
+    });
+  }
+
+  function getMobileDrawerLinks() {
+    const allLinks = app.store.all('links');
+    const links = allLinks
+      .filter((link) => link && !(typeof link.isChild === 'function' && link.isChild()))
+      .filter((link) => !(typeof link.isLabel === 'function' && link.isLabel()) || mobileDrawerLinkHasChildren(link, allLinks));
+
+    return links
+      .slice()
+      .sort((left, right) => {
+        const leftPosition = typeof left.position === 'function' ? Number(left.position()) : 0;
+        const rightPosition = typeof right.position === 'function' ? Number(right.position()) : 0;
+
+        return (Number.isFinite(leftPosition) ? leftPosition : 0) - (Number.isFinite(rightPosition) ? rightPosition : 0);
+      })
+      .slice(0, 3);
+  }
+
+  function renderMobileDrawerLink(link) {
+    const links = app.store.all('links');
+    const hasChildren = mobileDrawerLinkHasChildren(link, links);
+    const LinkItem = fofLinksRegistry('forum/components/LinkItem');
+    const LinkDropdown = fofLinksRegistry('forum/components/LinkDropdown');
+    const LabelDropdown = fofLinksRegistry('forum/components/LabelDropdown');
+
+    if (hasChildren) {
+      const DropdownComponent = typeof link.isLabel === 'function' && link.isLabel() ? LabelDropdown : LinkDropdown;
+
+      if (DropdownComponent) {
+        return m(DropdownComponent, {
+          key: `flarum-9hz-xyz-mobile-link-${link.id()}`,
+          link,
+          className: 'Flarum9HzXyz-mobileDrawerLink',
+        });
+      }
+    }
+
+    if (typeof link.isLabel === 'function' && link.isLabel()) return null;
+    if (LinkItem) {
+      return m(LinkItem, {
+        key: `flarum-9hz-xyz-mobile-link-${link.id()}`,
+        link,
+        className: 'Flarum9HzXyz-mobileDrawerLink',
+      });
+    }
+
+    const url = typeof link.url === 'function' ? link.url() : '#';
+    const internal = typeof link.isInternal === 'function' && link.isInternal();
+    const href = internal && url.startsWith('/') ? `${app.forum.attribute('baseUrl')}${url}` : url;
+
+    return m(
+      'a.Flarum9HzXyz-mobileDrawerLink',
+      {
+        key: `flarum-9hz-xyz-mobile-link-${link.id()}`,
+        href,
+        target: typeof link.isNewtab === 'function' && link.isNewtab() ? '_blank' : undefined,
+        rel: typeof link.isNewtab === 'function' && link.isNewtab() ? 'noopener noreferrer' : undefined,
+      },
+      typeof link.title === 'function' ? link.title() : ''
+    );
+  }
+
+  function renderMobileDrawerLinks() {
+    const links = getMobileDrawerLinks();
+    if (!links.length) return null;
+
+    return m(
+      `section.Flarum9HzXyz-mobileDrawerLinks.isCount${links.length}`,
+      { 'aria-label': '自定义链接' },
+      links.map(renderMobileDrawerLink)
+    );
+  }
+
+  function renderMobileGuestControls() {
+    const controls = [];
+
+    if (app.forum.attribute('allowSignUp')) {
+      controls.push(
+        m(
+          Button,
+          {
+            className: 'Button Button--link',
+            onclick: () => app.modal.show(() => flarum.reg.asyncModuleImport('flarum/forum/components/SignUpModal')),
+          },
+          app.translator.trans('core.forum.header.sign_up_link')
+        )
+      );
+    }
+
+    controls.push(
+      m(
+        Button,
+        {
+          className: 'Button Button--link',
+          onclick: () => app.modal.show(() => flarum.reg.asyncModuleImport('flarum/forum/components/LogInModal')),
+        },
+        app.translator.trans('core.forum.header.log_in_link')
+      )
+    );
+
+    return m('div.Flarum9HzXyz-mobileDrawerGuestControls', controls);
+  }
+
+  override(HeaderSecondary.prototype, 'view', function (original, vnode) {
+    const screen = typeof app.screen === 'function' ? app.screen() : null;
+    if (screen ? screen !== 'phone' : !window.matchMedia('(max-width: 767.98px)').matches) return original(vnode);
+
+    const showTheme = app.allowUserColorScheme && app.forum.attribute('showThemeSelector');
+    const links = renderMobileDrawerLinks();
+
+    return m('div.Flarum9HzXyz-mobileDrawer', [
+      m('section.Flarum9HzXyz-mobileDrawerTop', [
+        m(
+          'div.Flarum9HzXyz-mobileDrawerAccount',
+          app.session.user ? m(SessionDropdown) : renderMobileGuestControls()
+        ),
+        showTheme ? m('div.Flarum9HzXyz-mobileDrawerTheme', m(ThemeSwitcher)) : null,
+      ]),
+      m(
+        'section.Flarum9HzXyz-mobileDrawerSearch',
+        m(GlobalSearch, { state: app.search.state })
+      ),
+      m(Flarum9HzXyzMobileDrawerTagPanel),
+      links,
+    ]);
+  });
 
   function scheduleHomeToolbarPositioning(page) {
     if (page.flarum9hzXyzToolbarPositionFrame) return;
@@ -862,36 +1342,46 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
       const group = indexPage.querySelector('.Flarum9HzXyz-cardGroup');
       const toolbar = group && group.querySelector('.IndexPage-toolbar');
+      const composerRow = group && group.querySelector('.Flarum9HzXyz-homeComposerRow');
       const view = toolbar && toolbar.querySelector('.IndexPage-toolbar-view');
       const action = toolbar && toolbar.querySelector('.IndexPage-toolbar-action');
+      const tagsRail = group && group.querySelector('.Flarum9HzXyz-homeTagsRail');
       const card = group && group.querySelector(
-        '.DiscussionList > .DiscussionList-discussions > .DiscussionListItem, .DiscussionList > .DiscussionList-discussions > li'
+        '.DiscussionList > .DiscussionList-discussions > li > .DiscussionListItem, ' +
+          '.DiscussionList > .DiscussionList-discussions > .DiscussionListItem'
       );
       if (!group || !toolbar || !view || !action || !card || !group.parentElement) return;
 
       const gap = 12;
       const screenMargin = 12;
       const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const railWidth = tagsRail ? view.offsetWidth : 0;
+      const cardStart = railWidth ? railWidth + gap : 0;
       const cardWidth = Math.floor(
         Math.max(
           0,
-          Math.min(720, viewportWidth - view.offsetWidth - action.offsetWidth - gap * 2 - screenMargin * 2)
+          Math.min(720, viewportWidth - screenMargin * 2 - cardStart)
         )
       );
-      const groupWidth = view.offsetWidth + gap + cardWidth + gap + action.offsetWidth;
+      const groupWidth = cardStart + cardWidth;
       const groupLeft = Math.max(screenMargin, (viewportWidth - groupWidth) / 2);
-      const cardStart = view.offsetWidth + gap;
       const parentLeft = group.parentElement.getBoundingClientRect().left;
+      const toCssPx = (value) => `${Math.round(value * 100) / 100}px`;
       const layout = [
         [group.style, 'width', `${groupWidth}px`],
-        [group.style, 'marginLeft', `${groupLeft - parentLeft}px`],
+        [group.style, 'marginLeft', toCssPx(groupLeft - parentLeft)],
         [group.style, 'marginRight', '0px'],
-        [toolbar.style, 'left', `${groupLeft}px`],
+        [toolbar.style, 'left', toCssPx(groupLeft + cardStart)],
         [toolbar.style, 'right', 'auto'],
-        [toolbar.style, 'width', `${groupWidth}px`],
-        [view.style, 'left', '0px'],
-        [action.style, 'left', `${cardStart + cardWidth + gap}px`],
+        [toolbar.style, 'width', `${cardWidth}px`],
+        [view.style, 'left', toCssPx(-view.offsetWidth - gap)],
+        [action.style, 'left', toCssPx(cardWidth + gap)],
       ];
+      if (composerRow) layout.push([composerRow.style, 'width', `${cardWidth}px`]);
+      if (tagsRail) {
+        layout.push([tagsRail.style, 'left', toCssPx(groupLeft)]);
+        layout.push([tagsRail.style, 'width', `${railWidth}px`]);
+      }
       let layoutChanged = false;
 
       layout.forEach(([style, property, value]) => {
@@ -911,22 +1401,106 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         group.style.setProperty('--flarum-9hz-xyz-card-start', cardStartValue);
         layoutChanged = true;
       }
+      const viewWidthValue = `${view.offsetWidth}px`;
+      const actionWidthValue = `${action.offsetWidth}px`;
+      if (group.style.getPropertyValue('--flarum-9hz-xyz-toolbar-view-width') !== viewWidthValue) {
+        group.style.setProperty('--flarum-9hz-xyz-toolbar-view-width', viewWidthValue);
+        layoutChanged = true;
+      }
+      if (group.style.getPropertyValue('--flarum-9hz-xyz-toolbar-action-width') !== actionWidthValue) {
+        group.style.setProperty('--flarum-9hz-xyz-toolbar-action-width', actionWidthValue);
+        layoutChanged = true;
+      }
       if (layoutChanged) {
         scheduleHomeToolbarPositioning(page);
         return;
       }
 
+      const viewRect = view.getBoundingClientRect();
+      const actionRect = action.getBoundingClientRect();
+      const controlsHeight = Math.max(viewRect.height, actionRect.height);
+      const controlHeightValue = `${controlsHeight}px`;
+      if (group.style.getPropertyValue('--flarum-9hz-xyz-toolbar-control-height') !== controlHeightValue) {
+        group.style.setProperty('--flarum-9hz-xyz-toolbar-control-height', controlHeightValue);
+      }
       const cardRect = card.getBoundingClientRect();
-      if (page.flarum9hzXyzToolbarFixedTop === undefined) {
+      const composerRowRect = composerRow
+        ? composerRow.getBoundingClientRect()
+        : null;
+      const composerPlaceholder = group.querySelector('.Flarum9HzXyz-composerPlaceholder');
+      const composerPlaceholderRect = composerPlaceholder
+        ? composerPlaceholder.getBoundingClientRect()
+        : null;
+      const viewportKey = `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio || 1}`;
+      const toolbarRect = toolbar.getBoundingClientRect();
+      const controlsTopOffset = Math.min(
+        viewRect.top - toolbarRect.top,
+        actionRect.top - toolbarRect.top
+      );
+      const toolbarPositionKey = [
+        viewportKey,
+        Math.round(controlsHeight * 10),
+        Math.round(controlsTopOffset * 10),
+        composerRowRect ? Math.round(composerRowRect.height * 10) : 0,
+        composerPlaceholderRect ? Math.round(composerPlaceholderRect.height * 10) : 0,
+      ].join('|');
+      if (
+        page.flarum9hzXyzToolbarFixedTop === undefined ||
+        page.flarum9hzXyzToolbarViewportKey !== toolbarPositionKey
+      ) {
         const header = document.getElementById('header');
-        const minTop = (header ? header.getBoundingClientRect().bottom : 0) + 12;
-        const maxTop = Math.max(minTop, window.innerHeight - Math.max(view.offsetHeight, action.offsetHeight) - 12);
-        page.flarum9hzXyzToolbarFixedTop = Math.max(minTop, Math.min(cardRect.top, maxTop));
+        const minControlTop = (header ? header.getBoundingClientRect().bottom : 0) + 12;
+        const minTop = minControlTop - controlsTopOffset;
+        const maxTop = Math.max(minTop, window.innerHeight - controlsHeight - controlsTopOffset - 12);
+        const toolbarTop = composerPlaceholderRect
+          ? composerPlaceholderRect.top + Math.max(0, (composerPlaceholderRect.height - controlsHeight) / 2) - controlsTopOffset
+          : composerRowRect
+            ? composerRowRect.top - controlsTopOffset
+          : cardRect.top;
+        page.flarum9hzXyzToolbarFixedTop = Math.max(minTop, Math.min(toolbarTop, maxTop));
+        page.flarum9hzXyzToolbarViewportKey = toolbarPositionKey;
       }
 
       toolbar.style.top = `${page.flarum9hzXyzToolbarFixedTop}px`;
-      view.style.left = '0px';
-      action.style.left = `${cardStart + cardWidth + gap}px`;
+      view.style.left = toCssPx(-view.offsetWidth - gap);
+      action.style.left = toCssPx(cardWidth + gap);
+
+      if (tagsRail) {
+        const tagsViewportKey = [
+          viewportKey,
+          Math.round(groupLeft * 10),
+          Math.round(railWidth * 10),
+        ].join('|');
+        if (
+          page.flarum9hzXyzTagsRailElement !== tagsRail ||
+          page.flarum9hzXyzTagsViewportKey !== tagsViewportKey
+        ) {
+          const header = document.getElementById('header');
+          const minTagsTop = (header ? header.getBoundingClientRect().bottom : 0) + 12;
+          const tagsTop = Math.max(minTagsTop, cardRect.top);
+          page.flarum9hzXyzTagsFixedTop = Math.min(
+            tagsTop,
+            Math.max(minTagsTop, window.innerHeight - 12)
+          );
+          page.flarum9hzXyzTagsRailElement = tagsRail;
+          page.flarum9hzXyzTagsViewportKey = tagsViewportKey;
+        }
+        const tagsTopValue = `${page.flarum9hzXyzTagsFixedTop}px`;
+        if (tagsRail.style.top !== tagsTopValue) {
+          tagsRail.style.top = tagsTopValue;
+        }
+
+        const railTop = tagsRail.getBoundingClientRect().top;
+        const railMaxHeight = `${Math.max(0, window.innerHeight - railTop - 12)}px`;
+        const homeTagsMaxHeight = railMaxHeight;
+
+        if (tagsRail.style.getPropertyValue('--flarum-9hz-xyz-home-rail-max-height') !== railMaxHeight) {
+          tagsRail.style.setProperty('--flarum-9hz-xyz-home-rail-max-height', railMaxHeight);
+        }
+        if (tagsRail.style.getPropertyValue('--flarum-9hz-xyz-home-tags-max-height') !== homeTagsMaxHeight) {
+          tagsRail.style.setProperty('--flarum-9hz-xyz-home-tags-max-height', homeTagsMaxHeight);
+        }
+      }
     });
   }
 
@@ -1079,7 +1653,6 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     page.flarum9hzXyzUnreadSince = Date.now() - 1000;
     page.flarum9hzXyzUnreadCount = 0;
     page.flarum9hzXyzUnreadLoading = false;
-    page.flarum9hzXyzNewDiscussions = [];
     page.flarum9hzXyzPollTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && isHomepage()) {
         pollUnreadDiscussionCount(page);
@@ -1099,12 +1672,6 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
           ids.add(String(discussion.id()));
         }
       });
-    });
-
-    (page.flarum9hzXyzNewDiscussions || []).forEach((discussion) => {
-      if (discussion && typeof discussion.id === 'function') {
-        ids.add(String(discussion.id()));
-      }
     });
 
     return ids;
@@ -1138,106 +1705,25 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     return page.flarum9hzXyzPollRequest;
   }
 
-  function addNewFeedDiscussion(page, discussion) {
-    if (!page || !discussion || typeof discussion.id !== 'function') return;
-
-    const discussions = page.flarum9hzXyzNewDiscussions || (page.flarum9hzXyzNewDiscussions = []);
-    const id = String(discussion.id());
-    if (!discussions.some((item) => String(item.id()) === id)) discussions.push(discussion);
-
-    sortNewFeedDiscussions(page);
-    m.redraw();
-  }
-
-  function getFeedSortOrder() {
-    const sortKey = searchState.params().sort || 'newest';
-    const sortMap = app.discussions.sortMap();
-
-    return sortMap[sortKey] || sortMap.newest || '-createdAt';
-  }
-
-  function sortNewFeedDiscussions(page) {
-    if (!page.flarum9hzXyzNewDiscussions) return;
-
-    const sortOrder = getFeedSortOrder();
-    const descending = sortOrder.startsWith('-');
-    const field = descending ? sortOrder.slice(1) : sortOrder;
-
-    function valueOf(discussion) {
-      const accessor = discussion[field];
-      const value = typeof accessor === 'function' ? accessor.call(discussion) : accessor;
-
-      if (value instanceof Date) return value.getTime();
-
-      const number = Number(value);
-      return Number.isFinite(number) ? number : 0;
-    }
-
-    page.flarum9hzXyzNewDiscussions.sort((left, right) => {
-      const difference = valueOf(left) - valueOf(right);
-      if (difference) return descending ? -difference : difference;
-
-      return descending ? Number(right.id()) - Number(left.id()) : Number(left.id()) - Number(right.id());
-    });
-  }
-
-  function loadUnreadDiscussions(page) {
+  function refreshUnreadDiscussions(page) {
     if (page.flarum9hzXyzUnreadLoading) return;
 
     page.flarum9hzXyzUnreadLoading = true;
     m.redraw();
 
-    const batch = [];
-    const loadedIds = getDisplayedDiscussionIds(page);
-    const since = page.flarum9hzXyzUnreadSince;
-    const batchSize = 20;
+    const refresh = app.discussions.refresh();
+    if (app.session.user) app.store.find('users', app.session.user.id());
 
-    function loadPage(offset) {
-      return app.store
-        .find('discussions', {
-          filter: { unread: '1' },
-          sort: getFeedSortOrder(),
-          page: { limit: batchSize, offset },
-          include: 'user,lastPostedUser,tags,firstPost,firstPost.likes',
-        })
-        .then((results) => {
-          let foundOlderDiscussion = false;
-
-          results.forEach((discussion) => {
-            const lastPostedAt = discussion.lastPostedAt();
-            if (!lastPostedAt || lastPostedAt.getTime() <= since) {
-              foundOlderDiscussion = true;
-              return;
-            }
-
-            const id = String(discussion.id());
-            if (!loadedIds.has(id)) {
-              loadedIds.add(id);
-              batch.push(discussion);
-            }
-          });
-
-          if (
-            batch.length >= batchSize ||
-            foundOlderDiscussion ||
-            !results.payload?.links?.next ||
-            results.length === 0
-          ) {
-            return;
-          }
-
-          return loadPage(offset + results.length);
-        });
-    }
-
-    return loadPage(0)
+    return refresh
       .then(() => {
-        batch.forEach((discussion) => addNewFeedDiscussion(page, discussion));
-        return pollUnreadDiscussionCount(page);
+        // The native refresh replaces the current list, so start a new unread
+        // window from this successful refresh and remove the notice.
+        page.flarum9hzXyzUnreadSince = Date.now();
+        page.flarum9hzXyzUnreadCount = 0;
       })
       .catch((error) => {
-        console.error('Unable to load new discussions.', error);
-        app.alerts.show({ type: 'error' }, '加载新消息失败，请稍后重试。');
+        console.error('Unable to refresh discussions.', error);
+        app.alerts.show({ type: 'error' }, '刷新帖子失败，请稍后重试。');
       })
       .finally(() => {
         page.flarum9hzXyzUnreadLoading = false;
@@ -1367,6 +1853,11 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
     if (!cutoffNode) return container.innerHTML;
 
+    const firstImageAfterCutoff = [...container.querySelectorAll('img')].find(
+      (image) =>
+        (cutoffNode.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
+
     cutoffNode.nodeValue = `${(cutoffNode.nodeValue || '')
       .slice(0, cutoffOffset)
       .replace(/\s+$/, '')}…`;
@@ -1382,6 +1873,12 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         sibling = nextSibling;
       }
       currentNode = currentNode.parentNode;
+    }
+
+    if (firstImageAfterCutoff) {
+      const imageHolder = document.createElement('p');
+      imageHolder.appendChild(firstImageAfterCutoff.cloneNode(true));
+      container.appendChild(imageHolder);
     }
 
     return container.innerHTML;
@@ -1533,6 +2030,28 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     item.flarum9hzXyzReplyComposer = item.flarum9hzXyzReplyComposer || new ComposerState();
     const state = initializeReplyState(item, discussion);
     if (!state.loaded && !state.loading) loadReplies(item, discussion);
+  }
+
+  function focusInlineReplyEditor(card, isReplyTo = false) {
+    if (!card || window.matchMedia('(max-width: 767px)').matches) return;
+
+    const selector = isReplyTo
+      ? '.Flarum9HzXyz-replyToEditor .TextEditor-editor'
+      : '.Flarum9HzXyz-replyPanel > .Flarum9HzXyz-inlineReplyEditor .TextEditor-editor';
+    const focus = () => {
+      const editor = card.querySelector(selector);
+      if (!editor) return false;
+
+      editor.focus();
+      if (typeof editor.setSelectionRange === 'function') {
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+      }
+      return true;
+    };
+
+    window.requestAnimationFrame(() => {
+      if (!focus()) window.setTimeout(focus, 60);
+    });
   }
 
   // Inline reply editor used inside the homepage reply panel (`createReplyPanel`).
@@ -1689,6 +2208,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
             replyUser
               ? m(Link, { href: replyUserUrl, className: 'Flarum9HzXyz-replyAuthor' }, replyUser.displayName())
               : m('span.Flarum9HzXyz-replyAuthor', '未知用户'),
+            replyUser ? usernameHandleNode(replyUser) : null,
             m('span.Flarum9HzXyz-replyTime', formatTime(typeof post.createdAt === 'function' ? post.createdAt() : null)),
             m(
               'button.Button.Button--link.Flarum9HzXyz-replyTo',
@@ -1722,15 +2242,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
                   const replyState = initializeReplyState(item, discussion);
                   if (!replyState.loaded && !replyState.loading) loadReplies(item, discussion);
-
-                  window.requestAnimationFrame(() => {
-                    const editor = card?.querySelector(
-                      '.Flarum9HzXyz-replyToEditor .TextEditor-editor'
-                    );
-                    if (!editor) return;
-                    editor.focus();
-                    editor.setSelectionRange(editor.value.length, editor.value.length);
-                  });
+                  focusInlineReplyEditor(card, true);
                 },
               },
               '回复TA'
@@ -1986,40 +2498,24 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
             {
               type: 'button',
               disabled: page.flarum9hzXyzUnreadLoading,
-              onclick: () => loadUnreadDiscussions(page),
+              onclick: () => refreshUnreadDiscussions(page),
             },
             page.flarum9hzXyzUnreadLoading
-              ? '正在加载新消息…'
-              : `有 ${page.flarum9hzXyzUnreadCount} 条新的消息，点击查看`
+              ? '正在刷新帖子…'
+              : `有 ${page.flarum9hzXyzUnreadCount} 个新的帖子，点击查看`
           ),
           108
         );
       }
-
-      if (page.flarum9hzXyzNewDiscussions && page.flarum9hzXyzNewDiscussions.length) {
-        items.add(
-          'flarum9hzXyzNewDiscussions',
-          m(
-            'div.Flarum9HzXyz-newDiscussions',
-            m(
-              'div.DiscussionList-discussions',
-              page.flarum9hzXyzNewDiscussions.map((discussion) =>
-                m(DiscussionListItem, {
-                  key: `flarum-9hz-xyz-new-${discussion.id()}`,
-                  discussion,
-                  params: app.discussions.getParams(),
-                })
-              )
-            )
-          ),
-          106
-        );
-      }
     }
 
-    if (!app.session.user || !this.flarum9hzXyzComposerState) return;
+    if (!isPhone) {
+      const homepageTags = renderHomepageTags();
 
-    const composer = this.flarum9hzXyzComposerState;
+      if (homepageTags) {
+        items.add('flarum9hzXyzHomepageTags', homepageTags, 104);
+      }
+    }
 
     if (!isPhone) {
       items.add(
@@ -2039,6 +2535,10 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         110
       );
     }
+
+    if (!app.session.user || !this.flarum9hzXyzComposerState) return;
+
+    const composer = this.flarum9hzXyzComposerState;
 
     items.add(
       'flarum9hzXyzComposerModal',
@@ -2121,11 +2621,27 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     const contentHtml = firstPost ? firstPost.contentHtml() : '';
     const discussionUrl = app.route.discussion(discussion);
     const discussionTitle = String(discussion.title() || '').trim();
-    const showDiscussionTitle =
-      discussionTitle !== '' && discussionTitle !== String(discussion.id());
-    const titleCharacters = Array.from(discussionTitle);
-    const displayedDiscussionTitle =
-      titleCharacters.length > 30 ? `${titleCharacters.slice(0, 30).join('')}…` : discussionTitle;
+    const hasUserProvidedTitle =
+      typeof discussion.attribute === 'function' &&
+      discussion.attribute('flarum9hzXyzUserProvidedTitle') === true;
+
+    const openDiscussionFromBody = (event) => {
+      const target = event.target;
+
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest(
+          'a, button, input, textarea, select, video, audio, img, figure, iframe, canvas, svg, [role="button"]'
+        )
+      ) {
+        return;
+      }
+
+      if (window.getSelection && window.getSelection().toString()) return;
+
+      m.route.set(discussionUrl);
+    };
 
     let bodyNode = null;
 
@@ -2133,13 +2649,14 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       const plainText = extractPlainText(contentHtml);
       const hasImages = /<img\b/i.test(contentHtml);
       if (plainText || hasImages) {
-        const LIMIT = window.matchMedia('(max-width: 767px)').matches ? 1000 : 400;
+        const LIMIT = 300;
         const isOverLimit = plainText.length > LIMIT;
 
         bodyNode = isOverLimit
           ? m(
               'div.Flarum9HzXyz-excerpt.Post-body',
               {
+                onclick: openDiscussionFromBody,
                 oncreate: (vnode) => processPostBody(vnode.dom),
                 onupdate: (vnode) => processPostBody(vnode.dom),
               },
@@ -2162,6 +2679,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
           : m(
               'div.Flarum9HzXyz-fullContent.Post-body',
               {
+                onclick: openDiscussionFromBody,
                 oncreate: (vnode) => processPostBody(vnode.dom),
                 onupdate: (vnode) => processPostBody(vnode.dom),
               },
@@ -2170,7 +2688,10 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       }
     }
 
-    const middleNode = m('div.Flarum9HzXyz-middle', [bodyNode]);
+    const titleNode = hasUserProvidedTitle
+      ? m('div.Flarum9HzXyz-cardTitle', discussionTitle)
+      : null;
+    const middleNode = m('div.Flarum9HzXyz-middle', [titleNode, bodyNode]);
 
     const tags = typeof discussion.tags === 'function' ? discussion.tags() : [];
     const tagNodes = Array.isArray(tags)
@@ -2244,7 +2765,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       },
       [
         m('i', {
-          className: `${isLiked ? 'fas' : 'far'} fa-thumbs-up`,
+          className: `${isLiked ? 'fas' : 'far'} fa-heart`,
           'aria-hidden': 'true',
         }),
         m('span', likesCount),
@@ -2263,11 +2784,30 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         'aria-expanded': discussionListItem.flarum9hzXyzReplyOpen === true,
         onclick: (e) => {
           e.stopPropagation();
+          const card = e.currentTarget.closest('.Flarum9HzXyz-cardItem');
           toggleReplyPanel(discussionListItem, discussion);
+          if (discussionListItem.flarum9hzXyzReplyOpen === true) focusInlineReplyEditor(card);
         },
       },
       discussionListItem.flarum9hzXyzReplyOpen ? '收起回复' : `回复 (${replyCount})`
     );
+
+    const discussionControls =
+      DiscussionControls && typeof DiscussionControls.controls === 'function'
+        ? DiscussionControls.controls(discussion, discussionListItem).toArray()
+        : [];
+    const managementNode = discussionControls.length
+      ? m(
+          Dropdown,
+          {
+            icon: 'fas fa-ellipsis-h',
+            className: 'Flarum9HzXyz-managementDropdown',
+            buttonClassName: 'Button Button--icon Button--flat Flarum9HzXyz-managementButton',
+            accessibleToggleLabel: '打开讨论管理菜单',
+          },
+          discussionControls
+        )
+      : null;
 
     const headerNode = m('div.Flarum9HzXyz-header', [
       m('div.Flarum9HzXyz-author', [
@@ -2281,11 +2821,10 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         user
           ? m(Link, { href: userProfileUrl, className: 'Flarum9HzXyz-authorName' }, user.displayName())
           : m('span.Flarum9HzXyz-authorName', '未知用户'),
+        user ? usernameHandleNode(user) : null,
         m('span.Flarum9HzXyz-time', formatTime(createdAt)),
       ]),
-      showDiscussionTitle
-        ? m(Link, { href: discussionUrl, className: 'Flarum9HzXyz-titleLink' }, displayedDiscussionTitle)
-        : null,
+      managementNode,
     ]);
 
     const cardStack = m('div.Flarum9HzXyz-cardStack', [
