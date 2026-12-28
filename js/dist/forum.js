@@ -123,6 +123,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   }
 
   extend(DiscussionListState.prototype, 'requestParams', function (params) {
+    if (!isHomepage() && !isMobileViewport()) return;
     if (!params || typeof params !== 'object') return;
 
     const includes = Array.isArray(params.include)
@@ -156,6 +157,8 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   }
 
   extend('flarum/forum/components/NotificationGrid', 'notificationTypes', function (items) {
+    if (!isHomepage() && !isMobileViewport()) return;
+
     items.add('flarum9hzXyzDiscussionAuthorReply', {
       name: 'flarum9hzXyzDiscussionAuthorReply',
       icon: 'fas fa-reply',
@@ -287,7 +290,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     };
 
     const updateVisibility = () => {
-      button.hidden = window.scrollY <= 240;
+      button.hidden = (!isHomepage() && !isMobileViewport()) || window.scrollY <= 240;
     };
 
     button.addEventListener('click', () => {
@@ -305,7 +308,10 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       schedulePositionUpdate();
     });
     document.body.appendChild(button);
-    const observer = new MutationObserver(schedulePositionUpdate);
+    const observer = new MutationObserver(() => {
+      updateVisibility();
+      schedulePositionUpdate();
+    });
     observer.observe(document.body, { childList: true, subtree: true });
     updatePosition();
     updateVisibility();
@@ -313,6 +319,8 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
   function initializeExternalLinks() {
     document.addEventListener('click', (event) => {
+      if (!isHomepage() && !isMobileViewport() && !isDiscussionPage()) return;
+
       const target = event.target instanceof Element ? event.target : event.target.parentElement;
       const link = target && target.closest('a[href]');
       if (!link) return;
@@ -333,13 +341,14 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
   function initializeMobileSiteTitle() {
     const appendTitle = () => {
-      if (document.querySelector('.Flarum9HzXyz-mobileSiteTitleContainer')) return true;
-
       const title = document.querySelector('.App-header .Header-title');
       const navigation = document.getElementById('app-navigation');
-      if (!title || !navigation) return false;
+      if (!title) return false;
 
       title.classList.add('Flarum9HzXyz-siteTitle');
+
+      if (!isMobileViewport()) return true;
+      if (!navigation || document.querySelector('.Flarum9HzXyz-mobileSiteTitleContainer')) return true;
 
       const container = document.createElement('div');
       container.className = 'Flarum9HzXyz-mobileSiteTitleContainer';
@@ -666,7 +675,8 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   }
 
   function activateFormatterScripts(body) {
-    if (!body.matches('.Flarum9HzXyz-excerpt, .Flarum9HzXyz-fullContent, .Flarum9HzXyz-replyContent')) return;
+    const isHomepageBody = body.matches('.Flarum9HzXyz-excerpt, .Flarum9HzXyz-fullContent, .Flarum9HzXyz-replyContent');
+    if (!isHomepageBody && !isDiscussionPage()) return;
 
     body.querySelectorAll('script').forEach((originalScript) => {
       if (originalScript.hasAttribute('data-flarum-9hz-xyz-activated')) return;
@@ -703,8 +713,9 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
   function processPostBody(body) {
     if (!body) return;
+    if (!isHomepage() && !isMobileViewport() && !isDiscussionPage()) return;
 
-    addPostTextSpacing(body);
+    if (isHomepage() || isMobileViewport()) addPostTextSpacing(body);
     initializeCodeCopyButtons(body);
     activateFormatterScripts(body);
 
@@ -848,6 +859,14 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
   function isHomepage() {
     return app.current.get('routeName') === 'index' && !m.route.param('q');
+  }
+
+  function isDiscussionPage() {
+    return app.current.get('routeName') === 'discussion';
+  }
+
+  function isMobileViewport() {
+    return window.matchMedia('(max-width: 767.98px)').matches;
   }
 
   function vnodeHasClass(vnode, className) {
@@ -1611,7 +1630,11 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       : 30;
 
     app.flarum9hzXyzNotificationCountTimer = window.setInterval(() => {
-      if (app.session.user && document.visibilityState === 'visible') {
+      if (
+        app.session.user &&
+        document.visibilityState === 'visible' &&
+        (isHomepage() || isMobileViewport())
+      ) {
         refreshNotificationCounts();
       }
     }, intervalSeconds * 1000);

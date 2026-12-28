@@ -27,6 +27,113 @@ require_once __DIR__ . '/src/Title/DiscussionTitleGenerator.php';
 
 $fallbackTitleDiscussions = [];
 
+/**
+ * Add video providers that are common in mainland China.
+ *
+ * FoF Formatting delegates MediaEmbed support to s9e TextFormatter. The
+ * extension keeps the custom providers available even when FoF Formatting is
+ * not installed, without enabling every optional MediaPack provider.
+ */
+function flarum9hzXyzConfigureDomesticMediaProviders(Configurator $configurator): void
+{
+    if (!isset($configurator->MediaEmbed)) {
+        $configurator->plugins->load('MediaEmbed', [
+            'createMediaBBCode' => isset($configurator->BBCodes),
+        ]);
+    }
+
+    $mediaEmbed = $configurator->MediaEmbed;
+
+    if (!isset($configurator->tags['YOUKU'])) {
+        $mediaEmbed->add('youku', [
+            'attributes' => [],
+            'example' => 'https://v.youku.com/v_show/id_XMzY0NTMyMTgxMg==.html',
+            'extract' => [
+                '!youku\\.com/v(?:_show|ideo)/id_(?\'id\'[-A-Za-z0-9=_]+)!i',
+            ],
+            'homepage' => 'https://www.youku.com/',
+            'host' => ['youku.com'],
+            'iframe' => [
+                'src' => 'https://player.youku.com/embed/{@id}',
+                'style' => [
+                    'border' => '0',
+                    'height' => '360px',
+                    'max-width' => '100%',
+                    'width' => '100%',
+                ],
+            ],
+            'name' => 'Youku',
+            'scrape' => [],
+            'tags' => ['videos'],
+        ]);
+    }
+
+    if (!isset($configurator->tags['BILIBILI'])) {
+        $mediaEmbed->add('bilibili', [
+            'attributes' => [
+                'id' => [
+                    'filterChain' => ['#identifier'],
+                    'required' => true,
+                ],
+                'page' => [
+                    'filterChain' => ['#uint'],
+                    'required' => false,
+                ],
+            ],
+            'example' => 'https://www.bilibili.com/video/BV1xx411c7mD',
+            'extract' => [
+                '!bilibili\\.com/video/(?\'id\'BV[-\\w]+)!i',
+                '![?&]p=(?\'page\'\\d+)!i',
+            ],
+            'homepage' => 'https://www.bilibili.com/',
+            'host' => ['bilibili.com'],
+            'iframe' => [
+                'src' => 'https://player.bilibili.com/player.html?bvid={@id}<xsl:if test="@page">&amp;page=<xsl:value-of select="@page"/></xsl:if>&amp;autoplay=0',
+                'style' => [
+                    'border' => '0',
+                    'height' => '360px',
+                    'max-width' => '100%',
+                    'width' => '100%',
+                ],
+            ],
+            'name' => 'Bilibili',
+            'scrape' => [],
+            'tags' => ['videos'],
+        ]);
+    }
+
+    if (!isset($configurator->tags['TENCENTVIDEO'])) {
+        $mediaEmbed->add('tencentvideo', [
+            'attributes' => [
+                'id' => [
+                    'filterChain' => ['#identifier'],
+                    'required' => true,
+                ],
+            ],
+            'example' => 'https://v.qq.com/x/page/abc123.html',
+            'extract' => [
+                '!v\\.qq\\.com/x/page/(?\'id\'[-\\w]+)\\.html!i',
+                '!v\\.qq\\.com/x/cover/[^/]+/(?\'id\'[-\\w]+)\\.html!i',
+                '!v\\.qq\\.com/(?:txp/)?iframe/player\\.html\\?vid=(?\'id\'[-\\w]+)!i',
+            ],
+            'homepage' => 'https://v.qq.com/',
+            'host' => ['v.qq.com'],
+            'iframe' => [
+                'src' => 'https://v.qq.com/txp/iframe/player.html?vid={@id}&amp;tiny=0&amp;auto=0',
+                'style' => [
+                    'border' => '0',
+                    'height' => '360px',
+                    'max-width' => '100%',
+                    'width' => '100%',
+                ],
+            ],
+            'name' => 'Tencent Video',
+            'scrape' => [],
+            'tags' => ['videos'],
+        ]);
+    }
+}
+
 return [
     (new Extend\Event())
         ->listen(DiscussionSaving::class, function (DiscussionSaving $event) use (&$fallbackTitleDiscussions) {
@@ -139,6 +246,8 @@ return [
         ->configure(function (Configurator $configurator) {
             // Integrated from askvortsov/flarum-markdown-tables.
             $configurator->PipeTables;
+
+            flarum9hzXyzConfigureDomesticMediaProviders($configurator);
 
             if (!isset($configurator->tags['YOUTUBE'])) {
                 return;
