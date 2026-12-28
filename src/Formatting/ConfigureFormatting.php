@@ -30,12 +30,12 @@ final class ConfigureFormatting
             }
         }
 
-        // Old posts can contain BILIBILI tags. New posts use ordinary links.
+        // Legacy BILIBILI tags may contain a URL tag. Render its text only to avoid nested links.
         $bilibili = $configurator->tags['BILIBILI'] ?? $configurator->tags->add('BILIBILI');
         $bilibili->template = <<<'XSL'
             <a target="_blank" rel="ugc noopener nofollow">
                 <xsl:attribute name="href">https://www.bilibili.com/video/<xsl:value-of select="@id"/><xsl:if test="@page">?p=<xsl:value-of select="@page"/></xsl:if></xsl:attribute>
-                <xsl:apply-templates/>
+                <xsl:value-of select="."/>
             </a>
             XSL;
     }

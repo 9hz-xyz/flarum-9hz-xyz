@@ -711,36 +711,49 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     });
   }
 
+  function bilibiliPlayerUrl(link) {
+    let url;
+    try {
+      url = new URL(link.href);
+    } catch {
+      return null;
+    }
+    if (!/^https?:$/.test(url.protocol) || !/^(?:(?:www|m)\.)?bilibili\.com$/.test(url.hostname)) return null;
+
+    const video = url.pathname.match(/^\/video\/(?:(BV[a-zA-Z0-9]{10})|av([1-9]\d*))\/?$/i);
+    if (!video) return null;
+
+    const player = new URL('https://player.bilibili.com/player.html');
+    if (video[1]) player.searchParams.set('bvid', 'BV' + video[1].slice(2));
+    else player.searchParams.set('aid', video[2]);
+    const page = url.searchParams.get('p');
+    if (/^[1-9]\d*$/.test(page)) player.searchParams.set('p', page);
+    player.searchParams.set('autoplay', '0');
+    return player.href;
+  }
+
   function embedBilibiliVideos(body) {
     if (!app.forum.attribute('flarum9hzXyzVideoEmbeds')) return;
 
     body.querySelectorAll('a[href*="bilibili.com" i]').forEach((link) => {
       if (link.closest('pre, code, [contenteditable="true"]') || link.querySelector('img')) return;
 
-      let url;
-      try {
-        url = new URL(link.href);
-      } catch {
+      const src = bilibiliPlayerUrl(link);
+      if (!src) return;
+
+      // Browsers split cached nested links into an empty anchor and the actual link.
+      const next = link.nextSibling;
+      if (!link.hasChildNodes() && next?.nodeName === 'A' && src === bilibiliPlayerUrl(next)) {
+        link.remove();
         return;
       }
-      if (!/^https?:$/.test(url.protocol) || !/^(?:(?:www|m)\.)?bilibili\.com$/.test(url.hostname)) return;
-
-      const video = url.pathname.match(/^\/video\/(?:(BV[a-zA-Z0-9]{10})|av([1-9]\d*))\/?$/i);
-      if (!video) return;
-
-      const player = new URL('https://player.bilibili.com/player.html');
-      if (video[1]) player.searchParams.set('bvid', 'BV' + video[1].slice(2));
-      else player.searchParams.set('aid', video[2]);
-      const page = url.searchParams.get('p');
-      if (/^[1-9]\d*$/.test(page)) player.searchParams.set('p', page);
-      player.searchParams.set('autoplay', '0');
 
       const frame = document.createElement('iframe');
       frame.className = 'Flarum9HzXyz-bilibiliPlayer';
       frame.title = '哔哩哔哩视频播放器';
       frame.allow = "autoplay 'none'; fullscreen; picture-in-picture";
       frame.allowFullscreen = true;
-      frame.src = player.href;
+      frame.src = src;
       link.replaceWith(frame);
     });
   }
