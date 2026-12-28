@@ -24,9 +24,6 @@
     "extra": {
         "flarum-extension": {
             "title": "9hz.xyz",
-            "optional-dependencies": [
-                "fof/formatting"
-            ],
             "icon": {
                 "image": "icon.png",
                 "backgroundColor": "#2b2b2b",

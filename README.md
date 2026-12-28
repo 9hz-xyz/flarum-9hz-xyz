@@ -15,7 +15,8 @@
 - **图片增强**：连续图片会自动整理为图片画廊，支持缩放查看、切换图片、图片说明。
 - **未读提醒**：定期检查首页的新帖数量，并在页面中提示用户。
 - **回复提醒**：讨论作者收到回复时可以获得站内通知。
-- **YouTube 播放优化**：使用 `www.youtube.com` 播放地址时，减少嵌入视频在部分环境下的限制。
+- **视频嵌入** 打开帖子即可看到 YouTube 和 B 站的原生播放器，点击播放器内的播放键才播放。B 站支持 BV、AV 和 `?p=2` 等分 P 链接。短链接 `b23.tv`、其他平台和视频文件直链保持普通链接。
+- YouTube 播放器单独使用 `strict-origin-when-cross-origin`，不改变论坛全局来源策略。视频发布者限制、地区限制或登录要求仍可能影响播放。
 
 ## 环境要求
 
@@ -44,6 +45,8 @@ php flarum assets:publish
 php flarum cache:clear
 ```
 
+从 FoF Formatting 升级时，先执行上述迁移，再在 Flarum 后台停用 FoF Formatting。迁移会复制已有的格式化设置，并保留 9hz 原有的 Markdown 表格支持。原扩展的设置和帖子内容不变。请勿同时启用 9hz.xyz 和 FoF Formatting，否则可能导致帖子排版或视频嵌入冲突。
+
 ## 后台设置
 
 在 Flarum 后台打开扩展到设置页，可配置：
@@ -51,9 +54,11 @@ php flarum cache:clear
 - **使用数字 ID 作为讨论链接**：默认开启。开启后讨论链接使用数字 ID，关闭后使用 Flarum 默认的标题 slug。
 - **新消息检查间隔（秒）**：控制首页新帖通知数量的检查频率，可设置为 5 到 3600 秒。
 
+9hz.xyz 设置页提供六个格式化开关，分别控制图片直链、标点排版、HTML 实体、YouTube 和 B 站原生播放器、Markdown 表格和任务列表。新安装时默认开启播放器和表格。修改后请刷新已经打开的编辑页面。
+
 ## 依赖
 
-本扩展支持 Flarum 2.1，并可与 FoF Formatting 配合使用。Markdown 表格和数字 ID slug 已直接集成，无需再安装对应的独立扩展。
+本扩展使用 Flarum 2.1 自带的 s9e TextFormatter，无需额外安装 FoF Formatting。相关功能参考 FoF Formatting，保留其 [MIT 许可](LICENSE-fof-formatting.md)。
 
 ## 许可
 

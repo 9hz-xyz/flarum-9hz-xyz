@@ -711,8 +711,43 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     });
   }
 
+  function embedBilibiliVideos(body) {
+    if (!app.forum.attribute('flarum9hzXyzVideoEmbeds')) return;
+
+    body.querySelectorAll('a[href*="bilibili.com" i]').forEach((link) => {
+      if (link.closest('pre, code, [contenteditable="true"]') || link.querySelector('img')) return;
+
+      let url;
+      try {
+        url = new URL(link.href);
+      } catch {
+        return;
+      }
+      if (!/^https?:$/.test(url.protocol) || !/^(?:(?:www|m)\.)?bilibili\.com$/.test(url.hostname)) return;
+
+      const video = url.pathname.match(/^\/video\/(?:(BV[a-zA-Z0-9]{10})|av([1-9]\d*))\/?$/i);
+      if (!video) return;
+
+      const player = new URL('https://player.bilibili.com/player.html');
+      if (video[1]) player.searchParams.set('bvid', 'BV' + video[1].slice(2));
+      else player.searchParams.set('aid', video[2]);
+      const page = url.searchParams.get('p');
+      if (/^[1-9]\d*$/.test(page)) player.searchParams.set('p', page);
+      player.searchParams.set('autoplay', '0');
+
+      const frame = document.createElement('iframe');
+      frame.className = 'Flarum9HzXyz-bilibiliPlayer';
+      frame.title = '哔哩哔哩视频播放器';
+      frame.allow = "autoplay 'none'; fullscreen; picture-in-picture";
+      frame.allowFullscreen = true;
+      frame.src = player.href;
+      link.replaceWith(frame);
+    });
+  }
+
   function processPostBody(body) {
     if (!body) return;
+    embedBilibiliVideos(body);
     if (!isHomepage() && !isMobileViewport() && !isDiscussionPage()) return;
 
     if (isHomepage() || isMobileViewport()) addPostTextSpacing(body);
@@ -2670,8 +2705,8 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
     if (contentHtml) {
       const plainText = extractPlainText(contentHtml);
-      const hasImages = /<img\b/i.test(contentHtml);
-      if (plainText || hasImages) {
+      const hasMedia = /<(?:img|video|iframe)\b/i.test(contentHtml);
+      if (plainText || hasMedia) {
         const LIMIT = 300;
         const isOverLimit = plainText.length > LIMIT;
 

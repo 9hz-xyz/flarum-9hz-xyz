@@ -888,6 +888,30 @@
   }
 }
 
+.Post-body ul li[data-task-id] {
+  display: block;
+  margin-left: -16px;
+  list-style: none;
+}
+
+.Post-body [data-s9e-mediaembed="youtube"] {
+  vertical-align: top;
+
+  // s9e uses percentage padding for 16:9. YouTube requires at least 200px of height.
+  > span {
+    box-sizing: border-box;
+    min-height: 200px;
+  }
+}
+
+.Post-body .Flarum9HzXyz-bilibiliPlayer {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
 .Post-body .Flarum9HzXyz-imageGallery {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
