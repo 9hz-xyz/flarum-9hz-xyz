@@ -7,7 +7,6 @@ use Flarum\Api\Schema;
 use Flarum\Approval\Event\PostWasApproved;
 use Flarum\Discussion\Discussion;
 use Flarum\Discussion\Event\Saving as DiscussionSaving;
-use Flarum\Discussion\Event\Started as DiscussionStarted;
 use Flarum\Extend;
 use Flarum\Frontend\Document;
 use Flarum\Post\Event\Posted;
@@ -58,8 +57,7 @@ return [
             $fallbackTitleDiscussions[spl_object_id($discussion)] = true;
             $discussion->title = '未命名讨论';
         })
-        ->listen(DiscussionStarted::class, function (DiscussionStarted $event) use (&$fallbackTitleDiscussions) {
-            $discussion = $event->discussion;
+        ->listen('eloquent.created: ' . Discussion::class, function (Discussion $discussion) use (&$fallbackTitleDiscussions) {
             $discussionId = spl_object_id($discussion);
 
             if (!isset($fallbackTitleDiscussions[$discussionId])) {
@@ -70,7 +68,7 @@ return [
 
             if ($discussion->id) {
                 $discussion->title = '未命名讨论 #' . $discussion->id;
-                $discussion->save();
+                $discussion->saveQuietly();
             }
         })
         ->listen(Posted::class, [NotifyDiscussionAuthorOnReply::class, 'handlePosted'])

@@ -120,6 +120,14 @@
 /* Keep this breakpoint continuous with the JavaScript check so browser zoom
    levels that produce fractional viewport widths do not hide the tag panel. */
 @media (min-width: 767px) {
+  // The positioning code measures this control to size both the rail and the
+  // card offset. Reserve eight full-width glyphs, an ellipsis and both paddings.
+  .Flarum9HzXyz-cardGroup:has(> .Flarum9HzXyz-homeTagsRail) .IndexPage-toolbar-view {
+    font-size: 13px;
+    min-width: calc(9em + 36px);
+    justify-content: flex-end;
+  }
+
   .IndexPage.Flarum9HzXyz-homeIndex .Flarum9HzXyz-homeTagsRail {
     position: fixed;
     top: 0;
@@ -221,11 +229,9 @@
     font-size: 13px;
     font-weight: 500;
     overflow: hidden;
-    overflow-wrap: normal;
     text-overflow: ellipsis;
     line-height: 1.2;
     letter-spacing: 0.01em;
-    word-break: keep-all;
     white-space: nowrap;
 
     &:hover,
@@ -300,11 +306,10 @@
 }
 
 @media (min-width: 768px) {
-  /* Keep the homepage title typography identical to Flarum's inner-page
-     header. The favicon remains provided by .Flarum9HzXyz-siteTitle::before. */
+  /* Base desktop header sizing. */
   .Header-title.Flarum9HzXyz-siteTitle {
     height: 34px;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Ubuntu, Cantarell, Oxygen, Roboto, Helvetica, Arial, sans-serif;
+    font-family: var(--niming-font-title);
     font-size: 18px;
     font-variant-numeric: normal;
     font-weight: 500;
@@ -840,10 +845,6 @@
   .Flarum9HzXyz-fullContent,
   .Flarum9HzXyz-excerpt {
     cursor: pointer;
-    font-size: 15px;
-    font-weight: 400;
-    line-height: 1.25;
-    letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
     word-break: break-word;
     margin-bottom: 8px;
@@ -1108,11 +1109,16 @@
   align-items: center;
   justify-content: center;
   padding: 56px 72px 72px;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: contain;
   background: rgba(0, 0, 0, 0.92);
 }
 
 .Flarum9HzXyz-imageViewer-image {
   display: block;
+  transform-origin: center;
+  -webkit-touch-callout: none;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -1122,6 +1128,7 @@
 .Flarum9HzXyz-imageViewer-close,
 .Flarum9HzXyz-imageViewer-arrow {
   position: absolute;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1542,73 +1549,277 @@
   --niming-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-/* Desktop typography and layout customizations are limited to the homepage.
-   Other desktop routes keep Flarum's default rules. */
-@media (min-width: 768px) {
-  body:has(.IndexPage.Flarum9HzXyz-homeIndex) {
+/* Shared forum typography. Inherit theme colours on coloured banners, tags,
+   action buttons and profile covers. */
+body {
+  --feed-title: #27272a;
+  --feed-text: #3f3f46;
+  --feed-reply: #52525b;
+  --feed-meta: #71717a;
+
+  [data-theme^='dark'] & {
+    --feed-title: #e4e4e7;
+    --feed-text: #d4d4d8;
+    --feed-reply: #c4c4cc;
+    --feed-meta: #a1a1aa;
+  }
+
+  font-family: var(--niming-font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  button, input, select, textarea, .Button, .FormControl, .Select-input {
+    font-family: var(--niming-font-sans);
+    font-weight: 400;
+  }
+
+  h1, h2, h3, h4, h5, h6, strong, b, th {
+    font-weight: 500;
+  }
+
+  .Button--primary, .Button--danger, .Button-badge, .Tabs-badge,
+  .Alert-title, .Alert-controls > li > .Button, .Alert-controls > li > a {
+    font-weight: 400;
+  }
+
+  /* Retain native line boxes on fixed-height buttons and the mobile header. */
+  .App-header .Header-title,
+  .Flarum9HzXyz-mobileSiteTitleContainer .Header-title {
+    font-family: var(--niming-font-title);
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .Header-controls, .Header-controls .Button, .Navigation-list,
+  .Composer-controls .Button,
+  .IndexPage-toolbar, .IndexPage-toolbar .Button, .DiscussionPage-nav,
+  .sideNav, .TagsPage-nav, .UserPage-nav, .SettingsPage-nav,
+  .DiscussionList-loadMore, .PostList-loadMore, .Pagination,
+  .Flarum9HzXyz-homeTag, .Flarum9HzXyz-newMessages,
+  .Flarum9HzXyz-mobileDrawerTag, .Flarum9HzXyz-mobileDrawerLink,
+  .Flarum9HzXyz-mobileDrawer .Button,
+  .Dropdown-menu, .Dropdown-menu > li > a, .Dropdown-menu > li > button,
+  .Dropdown-menu > li > span, .Tabs-nav > .Button {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .Header-controls > li.active > .LinksButton,
+  .Header-controls > li > .LinkDropdown--active > .LinksButton,
+  .sideNav .Dropdown--select .Dropdown-menu > li.active > a,
+  .Dropdown-menu > li.active > a, .Dropdown-menu > li.active > button,
+  .Tabs-nav > .Button[active], .Dropdown-header, .App-titleControl--text {
+    font-weight: 500;
+  }
+
+  .Hero h1, .Page-header h1, .Page-header h2, .UserCard .UserCard-identity {
+    font-family: var(--niming-font-title);
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .Hero-subtitle, .UserCard-profile, .TagCloud,
+  .SearchModal-results, .Search-results, .HeaderListItem-content,
+  .NotificationGrid, .SettingsPage, .Modal-body, .Modal-footer, .Alert {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  /* Tag tiles, inline pills and the tag selector have different backgrounds. */
+  .TagTile-name, .SelectTagList > li.pinned:not(.child) .SelectTagListItem-name {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .TagTile-heading, .TagTile-name, .DiscussionListItem-main {
+    min-width: 0;
+  }
+
+  .TagTile-description, .SelectTagListItem-description {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.55;
+    opacity: 0.9;
+  }
+
+  .TagLabel, .DiscussionHero .TagsLabel .TagLabel,
+  .TagTile-children, .TagTile-lastPostedDiscussion, .TagTile-lastPostedDiscussion time,
+  .UserCard-info, .tooltip, .HeaderListItem-time, .HeaderListItem-excerpt,
+  .DiscussionListItem-info, .DiscussionListItem-count,
+  .PostUser-source, .PostMeta > .Button, .PostStream-timeGap, .PostPreview time,
+  .Scrubber-unread, .helpText, .PostUser-name a .Flarum9HzXyz-usernameHandle {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .TagTile-lastPostedDiscussion {
+    opacity: 0.9;
+  }
+
+  .TagCloud .TagLabel, .SelectTagListItem-name, .UserSearchResult .username,
+  .PostUser .PostUser-name, .PostUser .PostUser-name a,
+  .Form-group > label, .FieldSet-label, .Form-header > label {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .DiscussionListItem-title, .PostListItem-discussion {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--feed-title);
+    overflow-wrap: anywhere;
+  }
+
+  .IndexPage[class*="IndexPage--tag"] .DiscussionListItem-title {
+    font-size: 15px;
+  }
+
+  .DiscussionList:not(.DiscussionList--searchResults) .read .DiscussionListItem-title {
+    color: var(--feed-reply);
+    font-weight: 400;
+  }
+
+  .DiscussionList:not(.DiscussionList--searchResults) .unread .DiscussionListItem-title,
+  .unread .DiscussionListItem-count, .DiscussionListItem-title mark,
+  .DiscussionListItem-info .item-excerpt mark, .SearchModal-results mark,
+  .SearchModal-fullPage .LinkButton, .SelectTagListItem mark {
+    font-weight: 500;
+  }
+
+  .DiscussionListItem-info, .Post-header .PostMeta, .PostPreview time {
+    color: var(--feed-meta);
+  }
+
+  .DiscussionListItem-info .item-excerpt, .PostPreview-content,
+  .Post-header, .Post-actions, .Post-footer, .Post-reply,
+  .Post-actions .Button, .Post-footer .Button, .PostStreamScrubber .Dropdown-toggle {
+    font-size: 13px;
+    line-height: 1.5;
+    font-weight: 400;
+  }
+
+  .DiscussionListItem-info .username, .PostMeta-number, .PostPreview .username,
+  .MentionsDropdown .PostPreview .username, .PostMention-preview .PostPreview .username,
+  .HeaderListItem-content .username, .HeaderList-header h4, .HeaderList-footer h4,
+  .HeaderListGroup-header, .LinkedAccountsList-item-title, .PostLikesModal-list a {
+    font-weight: 400;
+  }
+
+  /* The language pack declares the same variable font at discrete weights.
+     Limit the explicit axis to reading and editing surfaces. */
+  .Post-body, .Post-preview, .TextEditor .TextEditor-editor {
     font-family: var(--niming-font-sans);
     font-size: 15px;
-    line-height: 1.6;
     font-weight: 400;
-    font-variant-numeric: tabular-nums;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    font-variation-settings: "wght" 400;
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+    color: var(--feed-text);
+    overflow-wrap: anywhere;
+  }
 
-    button,
-    input,
-    select,
-    textarea,
-    .Button,
-    .FormControl,
-    .Select-input,
-    .TextEditor-editor,
-    .Flarum9HzXyz-copyCodeButton {
-      font-family: var(--niming-font-sans) !important;
+  .Post-body, .Post-preview {
+    p, ul, ol, blockquote {
+      margin-bottom: 0.75em;
     }
 
-    .Button {
+    > :last-child {
+      margin-bottom: 0;
+    }
+
+    h1, h2, h3, h4, h5, h6, strong, b, th {
+      font-variation-settings: normal;
+      font-weight: 500;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      line-height: 1.45;
+      letter-spacing: normal;
+      color: var(--feed-title);
+    }
+
+    h1 { font-size: 1.6em; }
+    h2 { font-size: 1.4em; }
+    h3 { font-size: 1.2em; }
+    h4 { font-size: 1.1em; }
+    h5, h6 { font-size: 1em; }
+
+    a, .PostMention, .UserMention, .GroupMention, .TagMention {
+      font-variation-settings: normal;
       font-weight: 400;
     }
 
-    .Button--primary {
-      font-weight: 600;
+    pre, code, kbd, samp {
+      font-family: var(--niming-font-mono);
+      font-variation-settings: normal;
+      font-weight: 400;
+      letter-spacing: normal;
     }
 
-    .Post-body {
-      font-family: var(--niming-font-sans) !important;
-      color: var(--text-color);
+    .Button, .Flarum9HzXyz-copyCodeButton, .Flarum9HzXyz-readMore {
+      font-variation-settings: normal;
+      letter-spacing: normal;
+    }
+  }
+
+  .Button--primary, .Button--danger, .Button--link, .Button--more {
+    font-size: 13px;
+  }
+
+  .FormControl, .Select select {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .ComposerBody-header h3, .ComposerBody-header h3 input, .ComposerBody-header h3 a {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .Modal-header h3, .Modal--simple .Modal-header h3, .ConfirmModal .Modal-header h3 {
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  @media @phone {
+    .Hero h1, .UserCard .UserCard-identity, .Page-header h1, .Page-header h2 {
+      font-size: 18px;
+    }
+
+    .Dropdown .Dropdown-menu > li > a, .Dropdown .Dropdown-menu > li > button {
       font-size: 15px;
-      line-height: 1.75;
-      font-weight: 400;
-      overflow-wrap: anywhere;
+    }
 
-      p {
-        margin-bottom: 1em;
-      }
+    .Post-body, .Post-preview, .TextEditor .TextEditor-editor {
+      line-height: 1.65;
+    }
 
-      h1,
-      h2,
-      h3,
-      h4,
-      h5,
-      h6 {
-        color: var(--heading-color);
-        font-family: var(--niming-font-sans);
-        font-weight: 600;
-        line-height: 1.35;
-        margin-top: 1.5em;
-        margin-bottom: 0.6em;
-      }
+    .FormControl, .Select select, .TextEditor .TextEditor-editor {
+      font-size: 16px;
+    }
+  }
+}
 
-      strong,
-      b {
-        font-weight: 600;
-      }
-
-      h1 { font-size: 1.625rem; }
-      h2 { font-size: 1.375rem; }
-      h3 { font-size: 1.125rem; }
-
+/* Desktop rich content and interactions on homepage cards. */
+@media (min-width: 768px) {
+  body:has(.IndexPage.Flarum9HzXyz-homeIndex) {
+    .Post-body {
       table {
         width: 100%;
         max-width: 100%;
@@ -1633,7 +1844,7 @@
         background: var(--control-bg);
         background: color-mix(in srgb, var(--primary-color) 10%, var(--body-bg));
         color: var(--heading-color);
-        font-weight: 600;
+        font-weight: 500;
       }
 
       tr:last-child td {
@@ -1669,28 +1880,6 @@
         font-family: var(--niming-font-mono);
         font-size: 0.9em;
       }
-    }
-
-    /* The general homepage Post-body rule above is intentionally spacious for
-       rendered posts. Card excerpts and inline replies need their own compact
-       rhythm, so keep this higher-specificity override after the base rule. */
-    .Flarum9HzXyz-middle .Flarum9HzXyz-fullContent.Post-body,
-    .Flarum9HzXyz-middle .Flarum9HzXyz-excerpt.Post-body {
-      font-size: 15px;
-      font-weight: 400;
-      line-height: 1.25;
-
-      p {
-        margin-bottom: 0;
-      }
-
-      p:last-child {
-        margin-bottom: 0;
-      }
-    }
-
-    .Flarum9HzXyz-replyContent.Post-body {
-      font-weight: 500;
     }
 
     .Flarum9HzXyz-copyCodeButton {
@@ -1769,25 +1958,6 @@
       background-color: #f59e0b !important;
     }
 
-    .DiscussionListItem-title {
-      font-family: var(--niming-font-sans);
-      font-size: 15px;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-
-    .PostUser-name,
-    .PostUser-name a {
-      font-weight: 600;
-    }
-
-    .Navigation-list,
-    .DiscussionList-loadMore {
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.2;
-      letter-spacing: 0.01em;
-    }
   }
 }
 
@@ -1817,9 +1987,7 @@
   }
 }
 
-/* Restore the rich post formatting on desktop discussion pages. Homepage
-   cards keep their own rules above; other desktop routes retain Flarum's
-   defaults. */
+/* Desktop rich content on discussion pages. */
 @media (min-width: 768px) {
   body:has(.DiscussionPage) {
     .DiscussionPage .Post-body {
@@ -1848,7 +2016,7 @@
       th {
         background: color-mix(in srgb, var(--primary-color) 10%, var(--body-bg));
         color: var(--heading-color);
-        font-weight: 600;
+        font-weight: 500;
       }
 
       tr:last-child td {
@@ -1962,7 +2130,7 @@
     border: 0;
     box-shadow: none !important;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 400;
   }
 
   .Flarum9HzXyz-mobilePostButton.Button:disabled {
@@ -2405,20 +2573,12 @@
   .Flarum9HzXyz-imageViewer {
     box-sizing: border-box;
     padding: 0;
-    touch-action: none;
   }
 
   .Flarum9HzXyz-imageViewer-image {
     max-width: 100vw;
     max-height: 100vh;
     max-height: 100dvh;
-  }
-
-  .Flarum9HzXyz-imageViewer-close,
-  .Flarum9HzXyz-imageViewer-arrow {
-    z-index: 1;
-    width: 44px;
-    height: 44px;
   }
 
   .Flarum9HzXyz-imageViewer-close {
@@ -2569,276 +2729,103 @@
   }
 }
 
-/* Homepage typography pass: keep the body copy light and compact while the
-   article title remains the intentional bold exception. */
+/* Only the compact card layout and inline replies differ from a full post. */
 body:has(.IndexPage.Flarum9HzXyz-homeIndex) {
-  font-weight: 300;
+  .Flarum9HzXyz-cardItem {
+    .Flarum9HzXyz-authorName,
+    .Flarum9HzXyz-replyAuthor {
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.5;
 
-  .Button,
-  .FormControl,
-  .Select-input,
-  .Navigation-list,
-  .DiscussionList-loadMore,
-  .Flarum9HzXyz-homeTag,
-  .Flarum9HzXyz-tag,
-  .Flarum9HzXyz-actionLink,
-  .Flarum9HzXyz-readMore,
-  .Flarum9HzXyz-copyCodeButton,
-  .Flarum9HzXyz-replyStatus,
-  .Flarum9HzXyz-replyMore,
-  .Flarum9HzXyz-replyTo,
-  .Flarum9HzXyz-newMessages,
-  .Flarum9HzXyz-mobileDrawerTag {
-    font-weight: 300;
-  }
-
-  .Header-title.Flarum9HzXyz-siteTitle,
-  .DiscussionListItem-title,
-  .PostUser-name,
-  .PostUser-name a,
-  .Flarum9HzXyz-cardItem,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-header,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-authorName,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-usernameHandle,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-time,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-likeButton > span,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyHeader,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyAuthor,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyTime,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyContent {
-    font-weight: 300;
-  }
-
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-cardTitle {
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .App-header .Header-title.Flarum9HzXyz-siteTitle {
-    font-weight: 300;
-  }
-
-  .App-header .Header-controls,
-  .App-header .Header-controls .Button,
-  .App-header .Header-controls .Dropdown-toggle,
-  .App-header .Header-controls .Button-label,
-  .IndexPage-toolbar,
-  .IndexPage-toolbar .Button,
-  .IndexPage-toolbar .Dropdown-toggle,
-  .IndexPage-toolbar .Button-label {
-    font-size: 13px;
-    font-weight: 300;
-  }
-
-  .App-header .Header-title.Flarum9HzXyz-siteTitle {
-    font-weight: 500;
-  }
-
-  .Flarum9HzXyz-mobileSiteTitleContainer .Header-title.Flarum9HzXyz-siteTitle {
-    font-weight: 500;
-  }
-
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-authorName,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-usernameHandle,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-time,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-likeButton > span,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-actionLink,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-tag,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-readMore,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyHeader,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyAuthor,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyTime,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyTo,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyStatus,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyMore {
-    font-size: 13px;
-  }
-
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-tag {
-    font-size: 11px;
-  }
-
-  .Flarum9HzXyz-homeTag,
-  .Flarum9HzXyz-newMessages,
-  .Navigation-list,
-  .DiscussionList-loadMore,
-  .IndexPage-toolbar .Button {
-    font-size: 13px;
-  }
-
-  .Flarum9HzXyz-homeTag {
-    font-size: 13px;
-  }
-
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-fullContent,
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-excerpt {
-    font-size: 15px;
-    font-weight: 400;
-  }
-
-  .Flarum9HzXyz-cardItem .Flarum9HzXyz-replyContent {
-    font-size: 15px;
-    font-weight: 500;
-  }
-}
-
-/* Apply the homepage typography to forum pages as well.  Layout rules remain
-   scoped to the homepage; this block only controls text and form controls so
-   discussion, tag, user and search pages share the same reading rhythm. */
-body:not(:has(.IndexPage.Flarum9HzXyz-homeIndex)) {
-  font-family: var(--niming-font-sans);
-  font-size: 15px;
-  line-height: 1.6;
-  font-weight: 300;
-  font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  button,
-  input,
-  select,
-  textarea,
-  .Button,
-  .FormControl,
-  .Select-input,
-  .TextEditor-editor,
-  .Dropdown-toggle,
-  .Navigation-list,
-  .Header-controls,
-  .Header-controls .Button,
-  .App-primaryControl,
-  .App-titleControl,
-  .App-backControl,
-  .DiscussionPage-nav,
-  .sideNav,
-  .TagsPage-nav,
-  .DiscussionList-loadMore,
-  .Dropdown-menu,
-  .Dropdown-menu a,
-  .Dropdown-menu .Button {
-    font-family: var(--niming-font-sans) !important;
-    font-size: 13px;
-    font-weight: 300;
-    line-height: 1.2;
-    letter-spacing: 0.01em;
-  }
-
-  .Header-controls,
-  .Header-controls .Button,
-  .Navigation-list,
-  .App-primaryControl,
-  .App-titleControl,
-  .App-backControl,
-  .DiscussionPage-nav,
-  .sideNav,
-  .TagsPage-nav {
-    font-size: 13px;
-    font-weight: 300;
-    line-height: 1.2;
-  }
-
-  .DiscussionListItem-title {
-    font-family: var(--niming-font-sans);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: 0.01em;
-  }
-
-  .DiscussionHero-title,
-  .Hero-title,
-  .TagHero .Hero-title,
-  .Page-header h1,
-  .Page-header h2 {
-    font-family: var(--niming-font-sans);
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: 0.01em;
-  }
-
-  .PostUser-name,
-  .PostUser-name a {
-    font-family: var(--niming-font-sans);
-    font-size: 13px;
-    font-weight: 300;
-    line-height: 1.3;
-    letter-spacing: 0;
-  }
-
-  .Post-header,
-  .Post-header a,
-  .Post-header .Button,
-  .Post-actions,
-  .Post-actions .Button,
-  .Post-reply,
-  .PostMeta,
-  .PostMeta .Button {
-    font-family: var(--niming-font-sans);
-    font-size: 13px;
-    font-weight: 300;
-    line-height: 1.2;
-    letter-spacing: 0.01em;
-  }
-
-  .Post-body {
-    box-sizing: border-box;
-    font-family: var(--niming-font-sans) !important;
-    font-size: 15px;
-    font-weight: 400;
-    line-height: 1.25;
-    letter-spacing: 0.01em;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-
-    p,
-    ul,
-    ol,
-    blockquote {
-      margin-bottom: 0.25em;
+      &:not(:hover) {
+        color: var(--feed-title);
+      }
     }
 
-    h1,
-    h2,
-    h3,
-    h4,
-    h5,
-    h6 {
-      font-family: var(--niming-font-sans);
-      font-weight: 600;
-      line-height: 1.25;
-      letter-spacing: 0.01em;
+    .Flarum9HzXyz-usernameHandle,
+    .Flarum9HzXyz-time,
+    .Flarum9HzXyz-replyTime {
+      color: var(--feed-meta);
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.5;
     }
 
-    strong,
-    b {
-      font-weight: 600;
+    .Flarum9HzXyz-replyAuthor,
+    .Flarum9HzXyz-replyHeader .Flarum9HzXyz-usernameHandle {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
 
-    pre,
-    code,
-    kbd,
-    samp {
-      font-family: var(--niming-font-mono);
+    .Flarum9HzXyz-middle {
+      margin-top: 8px;
+      gap: 6px;
     }
-  }
 
-  .TextEditor-editor {
-    font-size: 13px;
-    font-weight: 300;
-    line-height: 1.45;
-    letter-spacing: 0.01em;
-  }
+    .Flarum9HzXyz-cardTitle {
+      color: var(--feed-title);
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.5;
+      letter-spacing: normal;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
 
-  .Modal-header,
-  .Modal-header h1,
-  .Modal-header h2,
-  .Modal-footer,
-  .Form-group,
-  .Form-group label,
-  .Search-results,
-  .TagLink,
-  .UserCard,
-  .UserCard-profile {
-    font-family: var(--niming-font-sans);
+    .Flarum9HzXyz-replyContent {
+      color: var(--feed-reply);
+      font-variation-settings: normal;
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.6;
+    }
+
+    .Post-body {
+      p {
+        margin-bottom: 0.5em;
+      }
+
+      p:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    .Flarum9HzXyz-tag {
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    .Flarum9HzXyz-likeButton > span,
+    .Flarum9HzXyz-actionLink,
+    .Flarum9HzXyz-readMore,
+    .Flarum9HzXyz-replyHeader,
+    .Flarum9HzXyz-replyTo,
+    .Flarum9HzXyz-replyStatus,
+    .Flarum9HzXyz-replyMore {
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .Flarum9HzXyz-actionLink:not(:hover):not(.isLiked),
+    .Flarum9HzXyz-replyTo:not(:hover),
+    .Flarum9HzXyz-replyStatus {
+      color: var(--feed-meta);
+    }
+
+    .Flarum9HzXyz-actionRow {
+      margin-top: 0;
+    }
+
+    .Flarum9HzXyz-replyTo {
+      flex-shrink: 0;
+    }
   }
 }

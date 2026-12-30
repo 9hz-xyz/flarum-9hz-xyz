@@ -584,9 +584,21 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     next.textContent = '›';
 
     const previousOverflow = document.body.style.overflow;
-    let touchStart = null;
+    let gesture = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    function resetZoom() {
+      gesture = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      image.style.transform = '';
+    }
 
     function renderImage() {
+      resetZoom();
       const current = images[index];
       image.src = current.src;
       image.alt = current.alt;
@@ -601,6 +613,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       overlay.remove();
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKeydown);
+      window.removeEventListener('resize', resetZoom);
       trigger.focus();
     }
 
@@ -619,38 +632,91 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       }
     }
 
-    overlay.addEventListener(
-      'touchstart',
-      (event) => {
-        if (event.touches.length !== 1 || event.target.closest('button')) {
-          touchStart = null;
-          return;
-        }
+    // Rebase when fingers are added or lifted. A pinch can continue as a pan
+    // but must never turn into a swipe until all fingers have left the screen.
+    function beginGesture(touches, allowSwipe) {
+      const first = touches[0];
+      const second = touches[1] || first;
+      const rect = image.getBoundingClientRect();
+      gesture = {
+        count: touches.length,
+        swipe: allowSwipe && touches.length === 1 && scale === 1,
+        x: (first.clientX + second.clientX) / 2,
+        y: (first.clientY + second.clientY) / 2,
+        distance: Math.max(1, Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY)),
+        scale,
+        centerX: rect.left + rect.width / 2,
+        centerY: rect.top + rect.height / 2,
+        offsetX,
+        offsetY,
+        width: rect.width,
+        height: rect.height,
+        viewportWidth: overlay.clientWidth,
+        viewportHeight: overlay.clientHeight,
+      };
+    }
 
-        const touch = event.touches[0];
-        touchStart = { x: touch.clientX, y: touch.clientY };
-      },
-      { passive: true }
-    );
-    overlay.addEventListener(
-      'touchend',
-      (event) => {
-        if (!touchStart || images.length < 2) return;
+    overlay.addEventListener('touchstart', (event) => {
+      if (event.touches.length === 1 && event.target.closest('button')) return;
+      beginGesture(event.touches, event.touches.length === 1);
+      if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+    }, { passive: false });
 
-        const touch = event.changedTouches[0];
-        const deltaX = touch.clientX - touchStart.x;
-        const deltaY = touch.clientY - touchStart.y;
-        touchStart = null;
+    overlay.addEventListener('touchmove', (event) => {
+      if (!gesture || gesture.count !== event.touches.length) return;
+      const first = event.touches[0];
+      if (gesture.swipe) {
+        // Leave taps alone so the backdrop and controls still receive clicks.
+        if (Math.hypot(first.clientX - gesture.x, first.clientY - gesture.y) < 8) return;
+        if (event.cancelable) event.preventDefault();
+        return;
+      }
 
-        if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+      if (event.cancelable) event.preventDefault();
+      if (gesture.count > 2) return;
 
-        index = (index + (deltaX < 0 ? 1 : -1) + images.length) % images.length;
-        renderImage();
-      },
-      { passive: true }
-    );
+      const second = event.touches[1] || first;
+      if (gesture.count === 2) {
+        const distance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+        scale = Math.min(5, Math.max(1, gesture.scale * distance / gesture.distance));
+      }
+
+      // Keep the same image point under the moving midpoint. Clamp each axis
+      // separately so a short image stays centred until it fills that axis.
+      const ratio = scale / gesture.scale;
+      const x = (first.clientX + second.clientX) / 2;
+      const y = (first.clientY + second.clientY) / 2;
+      const maxX = Math.max(0, (gesture.width * ratio - gesture.viewportWidth) / 2);
+      const maxY = Math.max(0, (gesture.height * ratio - gesture.viewportHeight) / 2);
+      const dx = gesture.offsetX + x - gesture.x + (gesture.x - gesture.centerX) * (1 - ratio);
+      const dy = gesture.offsetY + y - gesture.y + (gesture.y - gesture.centerY) * (1 - ratio);
+      offsetX = Math.min(maxX, Math.max(-maxX, dx));
+      offsetY = Math.min(maxY, Math.max(-maxY, dy));
+      image.style.transform = scale === 1 ? '' : `translate3d(${offsetX}px, ${offsetY}px, 0) scale(${scale})`;
+    }, { passive: false });
+
+    overlay.addEventListener('touchend', (event) => {
+      if (!gesture) return;
+      const start = gesture;
+      gesture = null;
+      if (event.touches.length) {
+        beginGesture(event.touches, false);
+        return;
+      }
+      if (!start.swipe || images.length < 2) return;
+
+      const touch = event.changedTouches[0];
+      const deltaX = touch.clientX - start.x;
+      const deltaY = touch.clientY - start.y;
+      if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+
+      if (event.cancelable) event.preventDefault();
+      index = (index + (deltaX < 0 ? 1 : -1) + images.length) % images.length;
+      renderImage();
+    }, { passive: false });
+
     overlay.addEventListener('touchcancel', () => {
-      touchStart = null;
+      gesture = null;
     });
 
     previous.addEventListener('click', () => {
@@ -670,6 +736,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     document.body.appendChild(overlay);
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', onKeydown);
+    window.addEventListener('resize', resetZoom);
     renderImage();
     closeButton.focus();
   }
@@ -1020,8 +1087,24 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       });
   }
 
+  const tagSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh') : null;
+
+  function shortTagName(name) {
+    // Count half-width Latin text separately and keep emoji and combining marks intact.
+    const characters = tagSegmenter ? Array.from(tagSegmenter.segment(name), (part) => part.segment) : Array.from(name);
+    let width = 0;
+    for (let i = 0; i < characters.length; i++) {
+      width += /^[ -~]$/.test(characters[i]) ? 0.5 : 1;
+      if (width > 8) return characters.slice(0, i).join('') + '…';
+    }
+    return name;
+  }
+
   function renderHomepageTagLink(tag, className = 'Flarum9HzXyz-homeTag', keyPrefix = 'home') {
     const color = typeof tag.color === 'function' ? tag.color() : null;
+    const name = tag.name();
+    const label = shortTagName(name);
+    const description = tag.description?.();
 
     return m(
       Link,
@@ -1030,9 +1113,10 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         className,
         href: app.route('tag', { tags: tag.slug() }),
         style: color ? { '--color': color } : undefined,
-        title: tag.description ? tag.description() || undefined : undefined,
+        title: label === name ? description || undefined : [name, description].filter(Boolean).join('\n'),
+        'aria-label': name,
       },
-      tag.name()
+      label
     );
   }
 
