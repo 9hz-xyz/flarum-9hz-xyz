@@ -8,25 +8,28 @@
   }
 
   .IndexPage-toolbar {
-    position: fixed;
-    z-index: 20;
-    top: ~"calc(var(--header-height, 52px) + 16px)";
-    left: 0;
+    position: static;
+    z-index: auto;
+    top: auto;
     right: auto;
-    display: block;
+    left: auto;
+    display: flex;
     height: 0;
-    margin-bottom: 0;
+    margin: 0;
+    overflow: hidden;
     pointer-events: none;
   }
 
   .IndexPage-toolbar-view,
   .IndexPage-toolbar-action {
-    position: absolute;
+    position: static;
+    top: auto;
+    right: auto;
+    left: auto;
     display: flex;
     align-items: center;
     float: none;
     margin: 0;
-    top: 16px;
     pointer-events: auto;
   }
 
@@ -38,25 +41,34 @@
     position: relative;
     box-sizing: border-box;
     width: 100%;
+    margin-inline: auto;
   }
 
-  /* 有发帖占位框时，把它上面的页面顶部间距对齐到占位框下方的间距。
-     没有占位框（游客 / 手机端）时保持 Flarum 默认的 .Page-content 顶部间距。 */
-  .Page-content:has(> .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-homeComposerRow > .Flarum9HzXyz-composerPlaceholder) {
-    margin-top: var(--flarum-9hz-xyz-composer-gap);
-  }
-
-  .Flarum9HzXyz-cardGroup > .DiscussionList,
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages {
+  .Flarum9HzXyz-homeFeedColumn {
     box-sizing: border-box;
-    width: var(--flarum-9hz-xyz-card-width, 720px);
-    max-width: 720px;
-    margin-left: var(--flarum-9hz-xyz-card-start, 0px);
-    margin-right: 0;
+    width: 100%;
+    min-width: 0;
   }
 
-  .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages {
+  .Flarum9HzXyz-homeFeedColumn > .DiscussionList,
+  .Flarum9HzXyz-homeFeedColumn > .Flarum9HzXyz-newMessages,
+  .Flarum9HzXyz-homeFeedColumn > .Flarum9HzXyz-homeComposerRow {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin-right: 0;
+    margin-left: 0;
+  }
+
+  .Flarum9HzXyz-homeFeedColumn > .Flarum9HzXyz-newMessages {
     margin-bottom: 16px;
+  }
+
+  .Flarum9HzXyz-homeComposerRow {
+    position: relative;
+    height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
   }
 
   .DiscussionList-discussions {
@@ -68,28 +80,11 @@
       margin: 0;
     }
   }
+}
 
-  .Flarum9HzXyz-homeComposerRow {
-    position: relative;
-    box-sizing: border-box;
-    width: var(--flarum-9hz-xyz-card-width, 720px);
-    max-width: 720px;
-    height: var(--flarum-9hz-xyz-toolbar-control-height, 36px);
-    margin-left: var(--flarum-9hz-xyz-card-start, 0px);
-    margin-right: 0;
-    margin-bottom: var(--flarum-9hz-xyz-composer-gap, 10px);
-  }
-
-  .Flarum9HzXyz-homeComposerRow > .Flarum9HzXyz-composerPlaceholder {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    margin: 0;
-    z-index: 1;
-  }
+.Flarum9HzXyz-homeLeftRail,
+.Flarum9HzXyz-homeRightRail {
+  display: none;
 }
 
 .Flarum9HzXyz-newMessages {
@@ -117,31 +112,64 @@
   display: none;
 }
 
-/* Keep this breakpoint continuous with the JavaScript check so browser zoom
-   levels that produce fractional viewport widths do not hide the tag panel. */
-@media (min-width: 767px) {
-  // The positioning code measures this control to size both the rail and the
-  // card offset. Reserve eight full-width glyphs, an ellipsis and both paddings.
-  .Flarum9HzXyz-cardGroup:has(> .Flarum9HzXyz-homeTagsRail) .IndexPage-toolbar-view {
-    font-size: 13px;
+/* Desktop and tablet home layout. Mobile is intentionally left to Flarum's
+   standard full-width flow plus the existing phone overrides below. */
+@media (min-width: 768px) {
+  .IndexPage.Flarum9HzXyz-homeIndex {
+    .Page-container {
+      width: 750px;
+      max-width: 100%;
+      padding-inline: 15px;
+    }
+
+    .Page-sidebar {
+      display: none;
+    }
+
+    .Page-content {
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+    }
+
+    .Flarum9HzXyz-cardGroup {
+      width: 720px;
+      max-width: 100%;
+      margin-inline: auto;
+    }
+
+    .Flarum9HzXyz-homeFeedColumn {
+      width: 100%;
+      max-width: 720px;
+      margin-inline: auto;
+    }
+  }
+
+  // Reserve enough room for the longest allowed tag label, its ellipsis and
+  // both paddings so the selector does not wobble as the current tag changes.
+  .Flarum9HzXyz-homeLeftRail:has(> .Flarum9HzXyz-homeTagsRail)
+    > .IndexPage-toolbar-view {
     min-width: calc(9em + 36px);
     justify-content: flex-end;
+    font-size: 13px;
   }
 
   .IndexPage.Flarum9HzXyz-homeIndex .Flarum9HzXyz-homeTagsRail {
-    position: fixed;
-    top: 0;
-    left: 0;
+    position: relative;
+    top: auto;
+    left: auto;
     display: block;
     box-sizing: border-box;
-    max-height: var(--flarum-9hz-xyz-home-rail-max-height, calc(100vh - var(--header-height, 52px) - 28px));
+    width: 100%;
+    max-height: var(--flarum-9hz-xyz-home-rail-max-height, calc(100vh - var(--header-height, 52px) - 96px));
     overflow: hidden;
     pointer-events: auto;
   }
 
   .IndexPage.Flarum9HzXyz-homeIndex .Flarum9HzXyz-homeTagsRail > .Flarum9HzXyz-homeTags {
     position: relative;
-    z-index: 19;
+    z-index: 1;
     display: block;
     min-height: 0;
     box-sizing: border-box;
@@ -149,7 +177,7 @@
     max-height: var(--flarum-9hz-xyz-home-tags-max-height, calc(100vh - var(--header-height, 52px) - 96px));
     visibility: visible;
     overflow: hidden;
-    padding: 10px;
+    padding: 10px 0;
     border: 0;
     border-radius: var(--border-radius);
     background: color-mix(in srgb, var(--body-bg) 94%, var(--control-bg));
@@ -232,6 +260,7 @@
     text-overflow: ellipsis;
     line-height: 1.2;
     letter-spacing: 0.01em;
+    text-align: right;
     white-space: nowrap;
 
     &:hover,
@@ -239,6 +268,118 @@
       background: var(--control-bg);
       color: var(--color, var(--primary-color));
       text-decoration: none;
+    }
+  }
+}
+
+@media (min-width: 900px) {
+  .IndexPage.Flarum9HzXyz-homeIndex {
+    .Page-container {
+      width: 1200px;
+      max-width: calc(100% - 24px);
+      padding-inline: 0;
+    }
+
+    .Page-content {
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .Flarum9HzXyz-cardGroup {
+      display: grid;
+      grid-template-columns: clamp(170px, 16vw, 180px) minmax(0, 720px) minmax(180px, 1fr);
+      gap: 0 10px;
+      width: 100%;
+      max-width: 1200px;
+      margin-inline: auto;
+    }
+
+    .Flarum9HzXyz-homeFeedColumn {
+      width: 100%;
+      max-width: 720px;
+      margin-inline: 0;
+    }
+
+    .Flarum9HzXyz-homeLeftRail,
+    .Flarum9HzXyz-homeRightRail {
+      box-sizing: border-box;
+      min-width: 0;
+      align-self: start;
+    }
+
+    .Flarum9HzXyz-homeLeftRail {
+      position: sticky;
+      z-index: 1;
+      top: ~"var(--flarum-9hz-xyz-home-rail-top, calc(var(--header-height, 52px) + 12px))";
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0;
+      width: 100%;
+    }
+
+    .Flarum9HzXyz-homeLeftRail > .IndexPage-toolbar-view {
+      flex: 0 1 auto;
+      max-width: 100%;
+    }
+
+    .Flarum9HzXyz-homeLeftRail > .Flarum9HzXyz-homeTagsRail {
+      margin-top: 40px;
+    }
+
+    .Flarum9HzXyz-homeRightRail {
+      position: static;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      width: 100%;
+      max-width: 260px;
+
+      &.isFixed {
+        position: sticky;
+        z-index: 1;
+        top: ~"var(--flarum-9hz-xyz-home-rail-top, calc(var(--header-height, 52px) + 12px))";
+      }
+    }
+
+    .Flarum9HzXyz-homeRightRail > .IndexPage-toolbar-action {
+      flex: 0 0 auto;
+      max-width: 100%;
+    }
+
+    .Flarum9HzXyz-homeAds {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 16px;
+      width: 100%;
+      margin-top: 40px;
+
+      &:empty {
+        display: none;
+      }
+    }
+
+    .Flarum9HzXyz-homeAd {
+      display: block;
+      width: 100%;
+      margin: 0;
+      border-radius: var(--border-radius);
+      line-height: 0;
+      overflow: hidden;
+      text-decoration: none;
+    }
+
+    .Flarum9HzXyz-homeAdImage {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      margin: 0;
+      border-radius: var(--border-radius);
     }
   }
 }
@@ -382,22 +523,34 @@
 
 @media @phone {
   .IndexPage.Flarum9HzXyz-homeIndex {
+    .Flarum9HzXyz-homeLeftRail,
+    .Flarum9HzXyz-homeRightRail {
+      display: none;
+    }
+
     .Flarum9HzXyz-cardGroup {
       width: 100% !important;
       margin-left: 0 !important;
       margin-right: 0 !important;
     }
 
-    .Flarum9HzXyz-cardGroup > .DiscussionList,
-    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-newMessages,
-    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-homeComposerRow {
+    .Flarum9HzXyz-homeFeedColumn {
       width: 100%;
       max-width: none;
-      margin-left: 0;
       margin-right: 0;
+      margin-left: 0;
     }
 
-    .Flarum9HzXyz-cardGroup > .Flarum9HzXyz-homeComposerRow:not(:has(> .Flarum9HzXyz-composerPlaceholder)) {
+    .Flarum9HzXyz-homeFeedColumn > .DiscussionList,
+    .Flarum9HzXyz-homeFeedColumn > .Flarum9HzXyz-newMessages,
+    .Flarum9HzXyz-homeFeedColumn > .Flarum9HzXyz-homeComposerRow {
+      width: 100%;
+      max-width: none;
+      margin-right: 0;
+      margin-left: 0;
+    }
+
+    .Flarum9HzXyz-homeFeedColumn > .Flarum9HzXyz-homeComposerRow:not(:has(> .Flarum9HzXyz-composerPlaceholder)) {
       display: none;
     }
   }
@@ -1434,6 +1587,39 @@
   [data-theme^='dark'] & {
     background: color-mix(in srgb, var(--body-bg) 80%, #000);
     border-color: color-mix(in srgb, var(--control-bg) 40%, transparent);
+  }
+}
+
+@media (min-width: 768px) {
+  .IndexPage.Flarum9HzXyz-homeIndex .Page-content {
+    margin-top: var(--flarum-9hz-xyz-composer-gap);
+  }
+
+  #header-primary .Flarum9HzXyz-headerPrimaryContent {
+    --flarum-9hz-xyz-header-navigation-max-width: 45%;
+    --flarum-9hz-xyz-toolbar-control-height: 40px;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  #header-primary .Flarum9HzXyz-headerNavigation {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: var(--flarum-9hz-xyz-header-navigation-max-width);
+    min-width: 0;
+  }
+
+  #header-primary .Flarum9HzXyz-headerPrimaryContent > .Flarum9HzXyz-composerPlaceholder {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: var(--flarum-9hz-xyz-toolbar-control-height);
+    margin: 0;
   }
 }
 

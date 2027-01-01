@@ -167,6 +167,72 @@ return [
         ->default('flarum-9hz-xyz.poll_interval', 30)
         ->serializeToForum('flarum9hzXyzPollInterval', 'flarum-9hz-xyz.poll_interval', function ($value) {
             return max(5, min(3600, (int) $value));
+        })
+        ->default('flarum-9hz-xyz.right_rail_ads', '[]')
+        ->serializeToForum('flarum9hzXyzRightRailAds', 'flarum-9hz-xyz.right_rail_ads', function ($value) {
+            $normalizeUrl = static function ($candidate): ?string {
+                if (!is_string($candidate)) {
+                    return null;
+                }
+
+                $url = trim($candidate);
+
+                if ($url === '' || preg_match('/[\x00-\x1F\x7F\\\\]/', $url)) {
+                    return null;
+                }
+
+                // Allow site-root relative links while rejecting protocol-relative URLs.
+                if ($url[0] === '/') {
+                    return str_starts_with($url, '//') ? null : $url;
+                }
+
+                if (!preg_match('#^https?://#i', $url)) {
+                    return null;
+                }
+
+                $parts = parse_url($url);
+
+                if (
+                    !is_array($parts)
+                    || empty($parts['scheme'])
+                    || empty($parts['host'])
+                    || !in_array(strtolower($parts['scheme']), ['http', 'https'], true)
+                    || filter_var($url, FILTER_VALIDATE_URL) === false
+                ) {
+                    return null;
+                }
+
+                return $url;
+            };
+
+            $ads = json_decode((string) $value, true);
+
+            if (!is_array($ads)) {
+                return [];
+            }
+
+            $result = [];
+
+            foreach ($ads as $ad) {
+                if (!is_array($ad)) {
+                    continue;
+                }
+
+                $image = $normalizeUrl($ad['image'] ?? null);
+                $url = $normalizeUrl($ad['url'] ?? null);
+
+                if ($image === null || $url === null) {
+                    continue;
+                }
+
+                // Merchants' names are intentionally never exposed to the forum payload.
+                $result[] = [
+                    'image' => $image,
+                    'url' => $url,
+                ];
+            }
+
+            return $result;
         }),
 
     (new Extend\Routes('api'))
@@ -185,5 +251,6 @@ return [
         }),
 
     (new Extend\Frontend('admin'))
-        ->js(__DIR__ . '/js/dist/admin.js'),
+        ->js(__DIR__ . '/js/dist/admin.js')
+        ->css(__DIR__ . '/js/less/admin.less'),
 ];

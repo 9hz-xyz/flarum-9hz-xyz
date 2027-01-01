@@ -22,6 +22,8 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   const DiscussionListState = regDefault('forum/states/DiscussionListState');
   const loadDiscussionComposer = () => flarum.reg.asyncModuleImport('flarum/forum/components/DiscussionComposer');
   const Navigation = regDefault('common/components/Navigation');
+  const HeaderPrimary = regDefault('forum/components/HeaderPrimary');
+  const OverflowingList = regDefault('common/components/OverflowingList');
   const HeaderSecondary = regDefault('forum/components/HeaderSecondary');
   const SessionDropdown = regDefault('forum/components/SessionDropdown');
   const GlobalSearch = regDefault('forum/components/GlobalSearch');
@@ -1042,31 +1044,105 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     if (tagsIndex !== -1) feedChildren.splice(tagsIndex, 1);
 
     const toolbarIndex = feedChildren.indexOf(toolbar);
-    const composerPlaceholder = feedChildren.find((child) => vnodeHasClass(child, 'Flarum9HzXyz-composerPlaceholder'));
 
     if (toolbarIndex !== -1) {
-      const composerRow = m(
-        'div.Flarum9HzXyz-homeComposerRow',
-        [toolbar, composerPlaceholder].filter(Boolean)
-      );
-      const nextFeedChildren = feedChildren.filter(
-        (child) => child !== toolbar && child !== composerPlaceholder
-      );
+      const toolbarView = toolbarChildren.find((child) => vnodeHasClass(child, 'IndexPage-toolbar-view')) || null;
+      const toolbarAction = toolbarChildren.find((child) => vnodeHasClass(child, 'IndexPage-toolbar-action')) || null;
+
+      // The view and action groups live in separate desktop rails. The toolbar
+      // itself stays inside the feed column as an empty wrapper so the phone
+      // DOM and its existing CSS are unchanged.
+      toolbar.children = toolbarChildren.filter((child) => child !== toolbarView && child !== toolbarAction);
+
+      const composerRow = m('div.Flarum9HzXyz-homeComposerRow', [toolbar]);
+      const nextFeedChildren = feedChildren.filter((child) => child !== toolbar);
       const firstDiscussionIndex = nextFeedChildren.findIndex((child) => vnodeHasClass(child, 'DiscussionList'));
       const rowIndex = firstDiscussionIndex === -1 ? 0 : firstDiscussionIndex;
       nextFeedChildren.splice(rowIndex, 0, composerRow);
-      if (homepageTags) {
-        nextFeedChildren.splice(
-          rowIndex + 1,
-          0,
-          m('div.Flarum9HzXyz-homeTagsRail', homepageTags)
-        );
-      }
-      vnode.children = [m('div.Flarum9HzXyz-cardGroup', nextFeedChildren), ...otherChildren];
+
+      const leftRail = m('div.Flarum9HzXyz-homeLeftRail', [
+        toolbarView,
+        homepageTags ? m('div.Flarum9HzXyz-homeTagsRail', homepageTags) : null,
+      ]);
+      const feedColumn = m('div.Flarum9HzXyz-homeFeedColumn', nextFeedChildren);
+      const rightRail = m('div.Flarum9HzXyz-homeRightRail', [
+        toolbarAction,
+        renderHomepageRightRailAds(),
+      ]);
+
+      vnode.children = [
+        m('div.Flarum9HzXyz-cardGroup', [leftRail, feedColumn, rightRail]),
+        ...otherChildren,
+      ];
       return;
     }
 
     vnode.children = [m('div.Flarum9HzXyz-cardGroup', feedChildren), ...otherChildren];
+  }
+
+  function normalizeHomepageAdUrl(value) {
+    if (typeof value !== 'string') return null;
+
+    const url = value.trim();
+    if (!url || /[\u0000-\u001f\u007f\\]/.test(url)) return null;
+
+    // Site-root relative links are supported (for example /assets/ad.png),
+    // while protocol-relative URLs are deliberately rejected.
+    if (url.startsWith('/') && !url.startsWith('//')) return url;
+
+    if (!/^https?:\/\//i.test(url)) return null;
+
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? url : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function getHomepageRightRailAds() {
+    const attribute = app.forum.attribute('flarum9hzXyzRightRailAds');
+    if (!Array.isArray(attribute)) return [];
+
+    return attribute.reduce((ads, ad) => {
+      if (!ad || typeof ad !== 'object') return ads;
+
+      const image = normalizeHomepageAdUrl(ad.image);
+      const url = normalizeHomepageAdUrl(ad.url);
+      if (!image || !url) return ads;
+
+      // The merchant name is intentionally excluded from forum data and UI.
+      ads.push({ image, url });
+      return ads;
+    }, []);
+  }
+
+  function renderHomepageRightRailAds() {
+    const ads = getHomepageRightRailAds();
+
+    return m(
+      'div.Flarum9HzXyz-homeAds',
+      ads.map((ad, index) => {
+        const external = /^https?:\/\//i.test(ad.url);
+
+        return m(
+          'a.Flarum9HzXyz-homeAd',
+          {
+            key: `flarum-9hz-xyz-home-ad-${index}`,
+            href: ad.url,
+            target: external ? '_blank' : undefined,
+            rel: external ? 'noopener noreferrer' : undefined,
+            'aria-label': '图片广告',
+          },
+          m('img.Flarum9HzXyz-homeAdImage', {
+            src: ad.image,
+            alt: '',
+            loading: 'lazy',
+            decoding: 'async',
+          })
+        );
+      })
+    );
   }
 
   function getHomepageTags() {
@@ -1103,7 +1179,10 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
   function renderHomepageTagLink(tag, className = 'Flarum9HzXyz-homeTag', keyPrefix = 'home') {
     const color = typeof tag.color === 'function' ? tag.color() : null;
     const name = tag.name();
-    const label = shortTagName(name);
+    // The desktop rail uses its CSS width to decide when to ellipsize. Keep
+    // the existing character-based shortening for the mobile drawer.
+    const isMobileDrawer = keyPrefix === 'mobile-drawer';
+    const label = isMobileDrawer ? shortTagName(name) : name;
     const description = tag.description?.();
 
     return m(
@@ -1458,6 +1537,71 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     return m('div.Flarum9HzXyz-mobileDrawerGuestControls', controls);
   }
 
+  function renderHomeComposerPlaceholder(page, isPhone) {
+    return m(
+      'div.Flarum9HzXyz-composerPlaceholder',
+      {
+        onclick: () => openHomeComposer(page, isPhone),
+      },
+      [
+        app.session.user
+          ? m('div.Flarum9HzXyz-composerPlaceholder-avatar', m(Avatar, { user: app.session.user, className: 'Flarum9HzXyz-avatar' }))
+          : null,
+        m('div.Flarum9HzXyz-composerPlaceholder-input', '说点什么吧'),
+      ]
+    );
+  }
+
+  // OverflowingList normally subtracts fixed siblings from its container to
+  // find the room available to it. In this header the composer placeholder is
+  // a flexible sibling, so its current width would feed back into the list's
+  // collapse decision. Instead, reserve up to the CSS-defined maximum for the
+  // navigation and let the placeholder take the remaining width.
+  override(OverflowingList.prototype, 'availableWidth', function (original, list) {
+    const parent = list.parentElement;
+    if (!parent || !parent.classList.contains('Flarum9HzXyz-headerNavigation')) {
+      return original(list);
+    }
+
+    const container = parent.parentElement;
+    if (!container) return original(list);
+
+    const containerStyle = getComputedStyle(container);
+    const containerWidth =
+      container.getBoundingClientRect().width -
+      parseFloat(containerStyle.paddingLeft || '0') -
+      parseFloat(containerStyle.paddingRight || '0');
+    const maxWidthSetting = containerStyle
+      .getPropertyValue('--flarum-9hz-xyz-header-navigation-max-width')
+      .trim() || '45%';
+    const maxNavigationWidth = maxWidthSetting.endsWith('%')
+      ? containerWidth * (parseFloat(maxWidthSetting) / 100)
+      : parseFloat(maxWidthSetting);
+    const itemWidths = Array.isArray(this.itemWidths) ? this.itemWidths : [];
+    const listGap = parseFloat(getComputedStyle(list).columnGap) || 0;
+    const itemsWidth = itemWidths.reduce((total, width) => total + width, 0)
+      + listGap * Math.max(0, itemWidths.length - 1);
+
+    return Math.max(0, Math.min(itemsWidth, maxNavigationWidth));
+  });
+
+  override(HeaderPrimary.prototype, 'view', function (original, vnode) {
+    const controls = original(vnode);
+
+    if (isMobileViewport() || !isHomepage()) return controls;
+
+    // Header items can change when the session changes (for example after
+    // logging in). Remount the overflowing list with a stable item-based key
+    // so it measures the new row instead of retaining a stale collapsed count.
+    const itemNames = (controls.attrs?.items || []).map((item) => item?.itemName || '').join('|');
+    controls.key = `${app.session.user ? app.session.user.id() : 'guest'}:${itemNames}`;
+
+    return m('div.Flarum9HzXyz-headerPrimaryContent', [
+      m('div.Flarum9HzXyz-headerNavigation', controls),
+      renderHomeComposerPlaceholder(flarum9hzXyzIndexPage, false),
+    ]);
+  });
+
   override(HeaderSecondary.prototype, 'view', function (original, vnode) {
     const screen = typeof app.screen === 'function' ? app.screen() : null;
     if (screen ? screen !== 'phone' : !window.matchMedia('(max-width: 767.98px)').matches) return original(vnode);
@@ -1489,168 +1633,51 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       page.flarum9hzXyzToolbarPositionFrame = null;
 
       const indexPage = page.flarum9hzXyzIndexElement;
-      if (!indexPage || !indexPage.isConnected || window.matchMedia('(max-width: 767px)').matches) return;
+      if (!indexPage || !indexPage.isConnected) return;
 
       const group = indexPage.querySelector('.Flarum9HzXyz-cardGroup');
-      const toolbar = group && group.querySelector('.IndexPage-toolbar');
-      const composerRow = group && group.querySelector('.Flarum9HzXyz-homeComposerRow');
-      const view = toolbar && toolbar.querySelector('.IndexPage-toolbar-view');
-      const action = toolbar && toolbar.querySelector('.IndexPage-toolbar-action');
-      const tagsRail = group && group.querySelector('.Flarum9HzXyz-homeTagsRail');
-      const card = group && group.querySelector(
-        '.DiscussionList > .DiscussionList-discussions > li > .DiscussionListItem, ' +
-          '.DiscussionList > .DiscussionList-discussions > .DiscussionListItem'
-      );
-      if (!group || !toolbar || !view || !action || !card || !group.parentElement) return;
+      if (!group || !group.isConnected) return;
 
-      const gap = 12;
-      const screenMargin = 12;
-      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-      const railWidth = tagsRail ? view.offsetWidth : 0;
-      const cardStart = railWidth ? railWidth + gap : 0;
-      const cardWidth = Math.floor(
-        Math.max(
-          0,
-          Math.min(720, viewportWidth - screenMargin * 2 - cardStart)
-        )
-      );
-      const groupWidth = cardStart + cardWidth;
-      const groupLeft = Math.max(screenMargin, (viewportWidth - groupWidth) / 2);
-      const parentLeft = group.parentElement.getBoundingClientRect().left;
-      const toCssPx = (value) => `${Math.round(value * 100) / 100}px`;
-      const layout = [
-        [group.style, 'width', `${groupWidth}px`],
-        [group.style, 'marginLeft', toCssPx(groupLeft - parentLeft)],
-        [group.style, 'marginRight', '0px'],
-        [toolbar.style, 'left', toCssPx(groupLeft + cardStart)],
-        [toolbar.style, 'right', 'auto'],
-        [toolbar.style, 'width', `${cardWidth}px`],
-        [view.style, 'left', toCssPx(-view.offsetWidth - gap)],
-        [action.style, 'left', toCssPx(cardWidth + gap)],
-      ];
-      if (composerRow) layout.push([composerRow.style, 'width', `${cardWidth}px`]);
-      if (tagsRail) {
-        layout.push([tagsRail.style, 'left', toCssPx(groupLeft)]);
-        layout.push([tagsRail.style, 'width', `${railWidth}px`]);
-      }
-      let layoutChanged = false;
+      const leftRail = group.querySelector('.Flarum9HzXyz-homeLeftRail');
+      const rightRail = group.querySelector('.Flarum9HzXyz-homeRightRail');
 
-      layout.forEach(([style, property, value]) => {
-        if (style[property] !== value) {
-          style[property] = value;
-          layoutChanged = true;
-        }
-      });
-
-      const cardWidthValue = `${cardWidth}px`;
-      const cardStartValue = `${cardStart}px`;
-      if (group.style.getPropertyValue('--flarum-9hz-xyz-card-width') !== cardWidthValue) {
-        group.style.setProperty('--flarum-9hz-xyz-card-width', cardWidthValue);
-        layoutChanged = true;
-      }
-      if (group.style.getPropertyValue('--flarum-9hz-xyz-card-start') !== cardStartValue) {
-        group.style.setProperty('--flarum-9hz-xyz-card-start', cardStartValue);
-        layoutChanged = true;
-      }
-      const viewWidthValue = `${view.offsetWidth}px`;
-      const actionWidthValue = `${action.offsetWidth}px`;
-      if (group.style.getPropertyValue('--flarum-9hz-xyz-toolbar-view-width') !== viewWidthValue) {
-        group.style.setProperty('--flarum-9hz-xyz-toolbar-view-width', viewWidthValue);
-        layoutChanged = true;
-      }
-      if (group.style.getPropertyValue('--flarum-9hz-xyz-toolbar-action-width') !== actionWidthValue) {
-        group.style.setProperty('--flarum-9hz-xyz-toolbar-action-width', actionWidthValue);
-        layoutChanged = true;
-      }
-      if (layoutChanged) {
-        scheduleHomeToolbarPositioning(page);
+      if (isMobileViewport()) {
+        if (rightRail) rightRail.classList.remove('isFixed');
         return;
       }
 
-      const viewRect = view.getBoundingClientRect();
-      const actionRect = action.getBoundingClientRect();
-      const controlsHeight = Math.max(viewRect.height, actionRect.height);
-      const controlHeightValue = `${controlsHeight}px`;
-      if (group.style.getPropertyValue('--flarum-9hz-xyz-toolbar-control-height') !== controlHeightValue) {
-        group.style.setProperty('--flarum-9hz-xyz-toolbar-control-height', controlHeightValue);
-      }
-      const cardRect = card.getBoundingClientRect();
-      const composerRowRect = composerRow
-        ? composerRow.getBoundingClientRect()
-        : null;
-      const composerPlaceholder = group.querySelector('.Flarum9HzXyz-composerPlaceholder');
-      const composerPlaceholderRect = composerPlaceholder
-        ? composerPlaceholder.getBoundingClientRect()
-        : null;
-      const viewportKey = `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio || 1}`;
-      const toolbarRect = toolbar.getBoundingClientRect();
-      const controlsTopOffset = Math.min(
-        viewRect.top - toolbarRect.top,
-        actionRect.top - toolbarRect.top
-      );
-      const toolbarPositionKey = [
-        viewportKey,
-        Math.round(controlsHeight * 10),
-        Math.round(controlsTopOffset * 10),
-        composerRowRect ? Math.round(composerRowRect.height * 10) : 0,
-        composerPlaceholderRect ? Math.round(composerPlaceholderRect.height * 10) : 0,
-      ].join('|');
-      if (
-        page.flarum9hzXyzToolbarFixedTop === undefined ||
-        page.flarum9hzXyzToolbarViewportKey !== toolbarPositionKey
-      ) {
-        const header = document.getElementById('header');
-        const minControlTop = (header ? header.getBoundingClientRect().bottom : 0) + 12;
-        const minTop = minControlTop - controlsTopOffset;
-        const maxTop = Math.max(minTop, window.innerHeight - controlsHeight - controlsTopOffset - 12);
-        const toolbarTop = composerPlaceholderRect
-          ? composerPlaceholderRect.top + Math.max(0, (composerPlaceholderRect.height - controlsHeight) / 2) - controlsTopOffset
-          : composerRowRect
-            ? composerRowRect.top - controlsTopOffset
-          : cardRect.top;
-        page.flarum9hzXyzToolbarFixedTop = Math.max(minTop, Math.min(toolbarTop, maxTop));
-        page.flarum9hzXyzToolbarViewportKey = toolbarPositionKey;
+      const view = leftRail && leftRail.querySelector('.IndexPage-toolbar-view');
+      const tagsRail = leftRail && leftRail.querySelector('.Flarum9HzXyz-homeTagsRail');
+      const header = document.getElementById('header');
+      const bottomGap = 12;
+      const headerBottom = header
+        ? Math.max(0, header.getBoundingClientRect().bottom)
+        : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 52;
+      const stickyTop = Math.round((headerBottom + 12) * 100) / 100;
+      const availableHeight = Math.max(0, window.innerHeight - stickyTop - bottomGap);
+      const toCssPx = (value) => `${Math.round(value * 100) / 100}px`;
+      const setPropertyIfChanged = (element, property, value) => {
+        if (element.style.getPropertyValue(property) !== value) {
+          element.style.setProperty(property, value);
+        }
+      };
+
+      setPropertyIfChanged(group, '--flarum-9hz-xyz-home-rail-top', toCssPx(stickyTop));
+
+      if (tagsRail && view) {
+        // Measure the actual offset of the tag panel so the selector and
+        // spacing between them are accounted for.
+        const leftRailTop = leftRail.getBoundingClientRect().top;
+        const tagsRailOffset = Math.max(0, tagsRail.getBoundingClientRect().top - leftRailTop);
+        const tagsMaxHeight = Math.max(0, availableHeight - tagsRailOffset);
+        const tagsMaxHeightValue = toCssPx(tagsMaxHeight);
+        setPropertyIfChanged(group, '--flarum-9hz-xyz-home-rail-max-height', tagsMaxHeightValue);
+        setPropertyIfChanged(group, '--flarum-9hz-xyz-home-tags-max-height', tagsMaxHeightValue);
       }
 
-      toolbar.style.top = `${page.flarum9hzXyzToolbarFixedTop}px`;
-      view.style.left = toCssPx(-view.offsetWidth - gap);
-      action.style.left = toCssPx(cardWidth + gap);
-
-      if (tagsRail) {
-        const tagsViewportKey = [
-          viewportKey,
-          Math.round(groupLeft * 10),
-          Math.round(railWidth * 10),
-        ].join('|');
-        if (
-          page.flarum9hzXyzTagsRailElement !== tagsRail ||
-          page.flarum9hzXyzTagsViewportKey !== tagsViewportKey
-        ) {
-          const header = document.getElementById('header');
-          const minTagsTop = (header ? header.getBoundingClientRect().bottom : 0) + 12;
-          const tagsTop = Math.max(minTagsTop, cardRect.top);
-          page.flarum9hzXyzTagsFixedTop = Math.min(
-            tagsTop,
-            Math.max(minTagsTop, window.innerHeight - 12)
-          );
-          page.flarum9hzXyzTagsRailElement = tagsRail;
-          page.flarum9hzXyzTagsViewportKey = tagsViewportKey;
-        }
-        const tagsTopValue = `${page.flarum9hzXyzTagsFixedTop}px`;
-        if (tagsRail.style.top !== tagsTopValue) {
-          tagsRail.style.top = tagsTopValue;
-        }
-
-        const railTop = tagsRail.getBoundingClientRect().top;
-        const railMaxHeight = `${Math.max(0, window.innerHeight - railTop - 12)}px`;
-        const homeTagsMaxHeight = railMaxHeight;
-
-        if (tagsRail.style.getPropertyValue('--flarum-9hz-xyz-home-rail-max-height') !== railMaxHeight) {
-          tagsRail.style.setProperty('--flarum-9hz-xyz-home-rail-max-height', railMaxHeight);
-        }
-        if (tagsRail.style.getPropertyValue('--flarum-9hz-xyz-home-tags-max-height') !== homeTagsMaxHeight) {
-          tagsRail.style.setProperty('--flarum-9hz-xyz-home-tags-max-height', homeTagsMaxHeight);
-        }
+      if (rightRail) {
+        const railHeight = rightRail.getBoundingClientRect().height;
+        rightRail.classList.toggle('isFixed', railHeight <= availableHeight + 0.5);
       }
     });
   }
@@ -1666,18 +1693,28 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
 
     if (typeof ResizeObserver !== 'undefined') {
       page.flarum9hzXyzToolbarResizeObserver = new ResizeObserver(schedule);
-      page.flarum9hzXyzToolbarResizeObserver.observe(indexPage);
-      const group = indexPage.querySelector('.Flarum9HzXyz-cardGroup');
-      if (group) page.flarum9hzXyzToolbarResizeObserver.observe(group);
-      const toolbar = indexPage.querySelector('.IndexPage-toolbar');
-      const view = toolbar && toolbar.querySelector('.IndexPage-toolbar-view');
-      const action = toolbar && toolbar.querySelector('.IndexPage-toolbar-action');
-      if (view) page.flarum9hzXyzToolbarResizeObserver.observe(view);
-      if (action) page.flarum9hzXyzToolbarResizeObserver.observe(action);
+      const observedElements = [
+        indexPage,
+        indexPage.querySelector('.Flarum9HzXyz-cardGroup'),
+        indexPage.querySelector('.Flarum9HzXyz-homeLeftRail'),
+        indexPage.querySelector('.Flarum9HzXyz-homeRightRail'),
+        indexPage.querySelector('.Flarum9HzXyz-homeTagsRail'),
+        indexPage.querySelector('.Flarum9HzXyz-homeAds'),
+        indexPage.querySelector('.IndexPage-toolbar-view'),
+        indexPage.querySelector('.IndexPage-toolbar-action'),
+      ];
+
+      observedElements.filter(Boolean).forEach((element) => {
+        page.flarum9hzXyzToolbarResizeObserver.observe(element);
+      });
     }
 
     window.addEventListener('resize', schedule);
     page.flarum9hzXyzToolbarResizeHandler = schedule;
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', schedule);
+      page.flarum9hzXyzToolbarVisualViewport = window.visualViewport;
+    }
     schedule();
   }
 
@@ -1937,6 +1974,46 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
         throw error;
       }
     );
+  }
+
+  function setupHomeComposerDefaults(page, composer) {
+    if (page && page.flarum9hzXyzDefaultTag) {
+      composer.fields.tags = [page.flarum9hzXyzDefaultTag];
+    }
+  }
+
+  async function focusHomeComposerEditor(composer) {
+    if (typeof composer.editorReady === 'function') await composer.editorReady();
+
+    window.setTimeout(() => {
+      if (!composer.isVisible()) return;
+
+      const editor = document.querySelector('#composer .TextEditor-editor');
+      if (editor) editor.focus();
+    }, 250);
+  }
+
+  async function openHomeComposer(page, fullScreen = false) {
+    if (!app.session.user) {
+      showLoginModal();
+      return;
+    }
+
+    page ||= flarum9hzXyzIndexPage;
+    if (!page) return;
+    initializeHomeComposer(page);
+
+    const composer = page.flarum9hzXyzComposerState;
+    if (!composer) return;
+    if (!composer.bodyMatches('flarum/forum/components/DiscussionComposer')) {
+      await composer.load(loadDiscussionComposer, { user: app.session.user });
+    }
+    setupHomeComposerDefaults(page, composer);
+    await composer.show();
+    if (fullScreen && typeof composer.fullScreen === 'function') {
+      composer.fullScreen();
+    }
+    await focusHomeComposerEditor(composer);
   }
 
   function updateHomeComposerOverlay(composer) {
@@ -2509,6 +2586,13 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       window.removeEventListener('resize', this.flarum9hzXyzToolbarResizeHandler);
       this.flarum9hzXyzToolbarResizeHandler = null;
     }
+    if (this.flarum9hzXyzToolbarVisualViewport) {
+      this.flarum9hzXyzToolbarVisualViewport.removeEventListener(
+        'resize',
+        this.flarum9hzXyzToolbarResizeHandler
+      );
+      this.flarum9hzXyzToolbarVisualViewport = null;
+    }
     if (this.flarum9hzXyzToolbarPositionFrame) {
       window.cancelAnimationFrame(this.flarum9hzXyzToolbarPositionFrame);
       this.flarum9hzXyzToolbarPositionFrame = null;
@@ -2592,40 +2676,7 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
     const canStartDiscussion = app.forum.attribute('canStartDiscussion') || !app.session.user;
     const isPhone = window.matchMedia('(max-width: 767px)').matches;
 
-    function setupComposerDefaults(composer) {
-      if (page.flarum9hzXyzDefaultTag) {
-        composer.fields.tags = [page.flarum9hzXyzDefaultTag];
-      }
-    }
-
-    async function focusHomeComposerEditor(composer) {
-      if (typeof composer.editorReady === 'function') await composer.editorReady();
-
-      window.setTimeout(() => {
-        if (!composer.isVisible()) return;
-
-        const editor = document.querySelector('#composer .TextEditor-editor');
-        if (editor) editor.focus();
-      }, 250);
-    }
-
-    async function openCenterComposer() {
-      if (!app.session.user) {
-        showLoginModal();
-        return;
-      }
-      const composer = page.flarum9hzXyzComposerState;
-      if (!composer) return;
-      if (!composer.bodyMatches('flarum/forum/components/DiscussionComposer')) {
-        await composer.load(loadDiscussionComposer, { user: app.session.user });
-      }
-      setupComposerDefaults(composer);
-      await composer.show();
-      if (isPhone && typeof composer.fullScreen === 'function') {
-        composer.fullScreen();
-      }
-      await focusHomeComposerEditor(composer);
-    }
+    const openCenterComposer = () => openHomeComposer(page, isPhone);
 
     items.add(
       'flarum9hzXyzMobilePostButton',
@@ -2670,25 +2721,6 @@ app.initializers.add('9hz-xyz-9hz-xyz', () => {
       if (homepageTags) {
         items.add('flarum9hzXyzHomepageTags', homepageTags, 104);
       }
-    }
-
-    if (!isPhone) {
-      items.add(
-        'flarum9hzXyzComposerPlaceholder',
-        m(
-          'div.Flarum9HzXyz-composerPlaceholder',
-          {
-            onclick: openCenterComposer,
-          },
-          [
-            app.session.user
-              ? m('div.Flarum9HzXyz-composerPlaceholder-avatar', m(Avatar, { user: app.session.user, className: 'Flarum9HzXyz-avatar' }))
-              : null,
-            m('div.Flarum9HzXyz-composerPlaceholder-input', '说点什么吧'),
-          ]
-        ),
-        110
-      );
     }
 
     if (!app.session.user || !this.flarum9hzXyzComposerState) return;
